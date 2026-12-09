@@ -1,5 +1,8 @@
 # Local files
 sanity_checks.ipynb
+examples/local/*
+dependency_graph.py
+optimmodels_usage.graphml
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

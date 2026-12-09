@@ -23,7 +23,7 @@ class Params :
 def toy_model():
     SBML_FILE = '../../../examples/models/TinyModel_RHS.xml'
 
-    mapParamReacs = "(vMax\w*)" # regular expression to identify the vmax parameter
+    mapParamReacs = r"(vMax\w*)" # regular expression to identify the vmax parameter
 
     model = load_kinetic_model(SBML_FILE, [])
 

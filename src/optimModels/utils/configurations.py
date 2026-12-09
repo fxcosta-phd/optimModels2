@@ -1,6 +1,5 @@
 from optimModels.utils.constantes import solverMethod
 
-
 class SolverConfigurations:
     ABSOLUTE_TOL = 1e-9
     RELATIVE_TOL = 1e-6
@@ -20,7 +19,3 @@ class KineticConfigurations:
     SOLVER = "odespy"
     SOLVER_METHOD = solverMethod.LSODA  # ode solver method used in the phenotype simulation
     SOLVER_TIMEOUT = 6000  # maximum time allowed by simulation
-
-
-
-
