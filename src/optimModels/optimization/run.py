@@ -78,24 +78,16 @@ def findBestSolutions(population, eaConfig):
         population (list): list of individuals returned by EA
         eaConfig (EAConfigurations): EA configuration object
 
-    Returns: list of best individuals
+    Returns: list of best individuals, highest fitness first. Individuals with the same fitness value are
+    kept only once (the first one found).
 
     """
     bestPop = {}
-    bestFitnessOrder = [-1] * eaConfig.NUM_BEST_SOLUTIONS
-    minFitness = -1
-
     for ind in population:
-        if ind.fitness > minFitness:
-            minFitness = ind.fitness
-            bestFitnessOrder.sort(reverse=True)
-            toRem = bestFitnessOrder.pop()
-            bestFitnessOrder.append(ind.fitness)
-            if len(bestPop) >= eaConfig.NUM_BEST_SOLUTIONS:
-                del bestPop[toRem]
-            bestPop[ind.fitness] = ind
+        bestPop.setdefault(ind.fitness, ind)
 
-    return bestPop.values()
+    best = sorted(bestPop.values(), key=lambda ind: ind.fitness, reverse=True)
+    return best[:eaConfig.NUM_BEST_SOLUTIONS]
 
 
 def simplifySolutions(optimProbConf, population):

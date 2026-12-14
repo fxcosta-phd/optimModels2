@@ -99,12 +99,14 @@ class TestFindBestSolutions:
         population = [_individual({1}, 1.0), _individual({2}, 1.0)]
         assert len(findBestSolutions(population, _ea_config(num_best=2))) == 1
 
-    @pytest.mark.xfail(strict=True, reason="BUG: findBestSolutions only keeps an individual if it beats the last "
-                                           "one kept, so a good solution found after the best one is dropped")
     def test_keeps_best_regardless_of_order(self):
         population = [_individual({i}, f) for i, f in enumerate([1.0, 5.0, 3.0, 2.0])]
         best = findBestSolutions(population, _ea_config(num_best=2))
-        assert sorted(ind.fitness for ind in best) == [3.0, 5.0]
+        assert [ind.fitness for ind in best] == [5.0, 3.0]
+
+    def test_fewer_individuals_than_requested(self):
+        population = [_individual({0}, 2.0)]
+        assert len(findBestSolutions(population, _ea_config(num_best=3))) == 1
 
 
 # ---------------------------------------------------------------------------
