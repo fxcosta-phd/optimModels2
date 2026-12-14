@@ -328,7 +328,7 @@ def grow_mutation_tuple_intSetRep(random, candidate, args):
         return candidate
     maxSize = args["candidate_max_size"] # tuple with max length for each elem in tuple
 
-    mutant = copy.copy(candidate)
+    mutant = (set(candidate[0]), set(candidate[1])) # copy the sets too, so the parent is not changed
     r = random.random()
     index = 0 if r<0.5 else 1 # choose if the mutation is done in the first or second int set.
     if len(mutant[index]) < maxSize[index]:

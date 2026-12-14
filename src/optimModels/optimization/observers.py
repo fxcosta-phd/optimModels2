@@ -62,7 +62,7 @@ def save_all_results(population, num_generations, num_evaluations, args):
     if num_generations == 0:
         file.write("population_size;candidate_max_size;crossover_rate; mutation_rate;new_candidates_rate; num_elites\n")
         file.write(";".join(map(str,config.get_ea_configurations().get_default_config())))
-        file.write("Generation;Fitness;Candidate;Reactions\n")
+        file.write("\nGeneration;Fitness;Candidate;Reactions\n")
 
     # save all candidates of the population
     for ind in population:

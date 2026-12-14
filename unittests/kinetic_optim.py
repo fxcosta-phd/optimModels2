@@ -460,8 +460,6 @@ class TestPairOfSetsVariators:
         first, second = variators.grow_mutation_tuple_intSetRep.single_mutation(rng, ({0}, {1}), _pair_args())
         assert len(first) + len(second) == 3
 
-    @pytest.mark.xfail(strict=True, reason="BUG: grow_mutation_tuple_intSetRep shallow-copies the tuple and adds "
-                                           "to the parent's set in place")
     def test_grow_does_not_modify_parent(self, rng):
         parent = ({0}, {1})
         variators.grow_mutation_tuple_intSetRep.single_mutation(rng, parent, _pair_args())
@@ -541,8 +539,6 @@ class TestObservers:
         assert "population_size;candidate_max_size" in content
         assert "1;2.5;{1};['b']" in content
 
-    @pytest.mark.xfail(strict=True, reason="BUG: the header written for generation 0 lacks a newline before "
-                                           "'Generation;Fitness;Candidate;Reactions'")
     def test_save_all_results_header_lines(self, tmp_path, capsys):
         path = tmp_path / "results.csv"
         observers.save_all_results([_individual({0}, 1.0)], 0, 6,
