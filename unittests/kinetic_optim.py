@@ -215,10 +215,14 @@ class TestBPMinModifications:
     def test_medium_and_knockout_candidate(self, capsys):
         assert self.function.get_fitness(FakeResult({"bio": 2, "prod": 3}), ([1], [2, 3])) == 2.0
 
-    @pytest.mark.xfail(strict=True, raises=TypeError,
-                       reason="BUG: get_fitness indexes candidate[0], but knockout candidates are sets")
     def test_set_candidate(self, capsys):
         assert self.function.get_fitness(FakeResult({"bio": 2, "prod": 3}), {1, 2}) == 3.0
+
+    def test_under_over_expression_candidate(self, capsys):
+        assert self.function.get_fitness(FakeResult({"bio": 2, "prod": 3}), {(1, 0), (2, 3)}) == 3.0
+
+    def test_tuple_of_sets_candidate(self, capsys):
+        assert self.function.get_fitness(FakeResult({"bio": 2, "prod": 3}), ({1}, {2, 3})) == 2.0
 
 
 class TestMinCandSize:
@@ -308,10 +312,10 @@ class TestFitExperimentalData:
         assert list(data.columns) == ["M_a"]
         assert list(data.index) == [0, 2]
 
-    @pytest.mark.xfail(strict=True, reason="BUG: method_str uses data_location[0], i.e. only the first character "
-                                           "of the path")
-    def test_method_str_contains_location(self):
-        assert "data.xlsx" in FitExperimentalDataSSConc(["data.xlsx"]).method_str()
+    @pytest.mark.parametrize("cls", [FitExperimentalDataSSConc, FitExperimentalDataSSFlux,
+                                     FitExperimentalDataTimeConc])
+    def test_method_str_contains_location(self, cls):
+        assert cls(["data.xlsx"]).method_str() == cls.__name__ + ": data.xlsx"
 
 
 class TestBuildEvaluationFunction:

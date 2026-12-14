@@ -243,9 +243,10 @@ class BP_MinModifications (EvaluationFunction):
         if self.biomassId not in ids or self.productId not in ids:
             raise ValueError("Reaction ids is not present in the fluxes distribution. Please check id objective function is correct.")
         size = len(candidate)
-        # optimization of medium and KO .. the candidate is a tuple of lists
-        if (isinstance(candidate[0], list)):
-            size = len(candidate[0]) + len(candidate[1])
+        # optimization of medium and KO .. the candidate is a tuple of lists or sets
+        if isinstance(candidate, (tuple, list)) and candidate and \
+                all(isinstance(c, (list, set, frozenset)) for c in candidate):
+            size = sum(len(c) for c in candidate)
         print(candidate, str(ssFluxes[self.biomassId]), str(ssFluxes[self.productId]))
         return (ssFluxes[self.biomassId] * ssFluxes[self.productId])/size
 
@@ -321,7 +322,7 @@ class FitExperimentalDataSSConc(EvaluationFunction):
         return(ss_conc_exp)
 
     def method_str(self):
-        return ("FitExperimentalDataSSConc: " + self.data_location[0])
+        return ("FitExperimentalDataSSConc: " + self.data_location)
 
     @staticmethod
     def get_id():
@@ -414,7 +415,7 @@ class FitExperimentalDataSSFlux(EvaluationFunction):
         return(ss_flux_exp)
 
     def method_str(self):
-        return ("FitExperimentalDataSSFlux: " + self.data_location[0])
+        return ("FitExperimentalDataSSFlux: " + self.data_location)
 
     @staticmethod
     def get_id():
@@ -509,7 +510,7 @@ class FitExperimentalDataTimeConc(EvaluationFunction):
         return(time_conc_exp)
 
     def method_str(self):
-        return ("FitExperimentalDataTimeConc: " + self.data_location[0])
+        return ("FitExperimentalDataTimeConc: " + self.data_location)
 
     @staticmethod
     def get_id():
