@@ -1,5 +1,4 @@
 import os
-import optimModels
 from reframed import load_cbmodel
 from optimModels.utils.constantes import optimType
 from optimModels.experimental.stoic.optimization import cbm_strain_optim
@@ -72,8 +71,8 @@ def stoic_optimization(model, optim_type, eval_func, **kwargs):
 if __name__ == "__main__":
     # First Step
     # Load the Model: Cobra or Framed
-    optimmodels_path = os.path.dirname(optimModels.__file__)
-    ecoli_model = os.path.join(optimmodels_path, "examples", "models", "Ec_iAF1260.xml")  # path to the model file
+    models_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "models", "experimental")
+    ecoli_model = os.path.abspath(os.path.join(models_path, "Ec_iAF1260.xml"))  # path to the model file
     framed_model = load_cbmodel(filename = ecoli_model, flavor = "cobra")
 
     # Second Step

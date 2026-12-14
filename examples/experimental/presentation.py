@@ -1,10 +1,13 @@
+from pathlib import Path
 import pandas
 from geckopy import GeckoModel
 from optimModels.experimental.gecko.simulation import GeckoSimulationProblem
 from optimModels.optimization.evaluation_functions import build_evaluation_function
 from optimModels.experimental.gecko.simulation import GeckoSimulationProblem
 from optimModels.experimental.gecko.optimization import gecko_strain_optim
-basePath = "C:/Users/sara/UMinho/Projects/DeCaF/Optimizations/"
+
+RESULTS_DIR = Path(__file__).resolve().parents[1] / "local" / "results"  # git-ignored output folder
+RESULTS_DIR.mkdir(parents=True, exist_ok=True)
 
 def essential_prot():
     model = GeckoModel("single-pool")
@@ -72,7 +75,7 @@ def prot_ko_optim (prot_measure_fractions =None, prot_measure_ggdw= None,  const
         else:
             model.limit_proteins(ggdw=prot_measure_ggdw)
 
-    fileRes = basePath + "Results/optim_KO_Gecko_Yeast_SUCC_max5.csv"
+    fileRes = str(RESULTS_DIR / "optim_KO_Gecko_Yeast_SUCC_max5.csv")
 
     simulProb = GeckoSimulationProblem(model, constraints= constraints)
     evalFunc = build_evaluation_function("BPCY", "r_2111", "r_2056", "r_1714_REV") # max succ exchange
@@ -81,5 +84,5 @@ def prot_ko_optim (prot_measure_fractions =None, prot_measure_ggdw= None,  const
 if __name__ == '__main__':
     #essential_prot()
     #essential_prot_scale()
-    #analysis_growth("C:/Users/sara/UMinho/Projects/DeCaF/GECKO_results/analysis_essential_no_scale_10e-4.csv", scale= False)
-    analysis_growth("C:/Users/sara/UMinho/Projects/DeCaF/GECKO_results/analysis_essential_scale_0.csv", scale=True)
+    #analysis_growth(str(RESULTS_DIR / "analysis_essential_no_scale_10e-4.csv"), scale= False)
+    analysis_growth(str(RESULTS_DIR / "analysis_essential_scale_0.csv"), scale=True)

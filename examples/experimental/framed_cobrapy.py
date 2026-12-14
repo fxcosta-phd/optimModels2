@@ -10,9 +10,9 @@ from optimModels.optimization.evaluation_functions import build_evaluation_funct
 from optimModels.experimental.stoic.optimization import cbm_strain_optim
 from optimModels.experimental.stoic.simulation import StoicSimulationProblem
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-SBML_FILE = REPO_ROOT / "examples" / "models" / "Ec_iAF1260.xml"
-RESULTS_DIR = Path(__file__).resolve().parent / "results"
+MODELS_DIR = Path(__file__).resolve().parents[1] / "models" / "experimental"
+SBML_FILE = MODELS_DIR / "Ec_iAF1260.xml"
+RESULTS_DIR = Path(__file__).resolve().parents[1] / "local" / "results"  # git-ignored output folder
 
 BIOMASS_RXN = "Ec_biomass_iAF1260_core_59p81M"
 PRODUCT_RXN = "EX_succ_e_"

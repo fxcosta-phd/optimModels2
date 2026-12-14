@@ -232,7 +232,8 @@ if __name__ == "__main__":
     import os
     import optimModels
     optimmodels_path = os.path.dirname(optimModels.__file__)
-    models_path = os.path.abspath(os.path.join(optimmodels_path, os.pardir, os.pardir, "examples", "models"))
+    models_path = os.path.abspath(os.path.join(optimmodels_path, os.pardir, os.pardir, "examples", "models",
+                                               "experimental"))
 
     model1 = "Yokenella_regensburgei_ATCC_43003.xml"
     model2 = "Acinetobacter_junii_SH205.xml"

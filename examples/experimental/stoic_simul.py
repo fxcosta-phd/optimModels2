@@ -1,7 +1,6 @@
 import os
 import cobra
 import reframed
-import optimModels
 from cobra.io import read_sbml_model
 from reframed.io.sbml import load_cbmodel
 from optimModels.utils.configurations import StoicConfigurations
@@ -64,8 +63,8 @@ def stoic_simulation(model, **kwargs):
 if __name__ == "__main__":
     # First Step
     # Load the Model
-    optimmodels_path = os.path.dirname(optimModels.__file__)
-    ecoli_model = os.path.join(optimmodels_path, "examples", "models", "Ec_iAF1260.xml")  # path to the model file
+    models_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "models", "experimental")
+    ecoli_model = os.path.abspath(os.path.join(models_path, "Ec_iAF1260.xml"))  # path to the model file
     # Option 1: Cobra
     cobra_model = read_sbml_model(filename = ecoli_model)
 

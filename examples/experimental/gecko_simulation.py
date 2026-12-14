@@ -3,6 +3,10 @@ from optimModels.experimental.gecko.simulation import GeckoSimulationProblem
 
 import pandas
 import random
+from pathlib import Path
+
+RESULTS_DIR = Path(__file__).resolve().parents[1] / "local" / "results"  # git-ignored output folder
+RESULTS_DIR.mkdir(parents=True, exist_ok=True)
 
 # def protein_ko (prot_measure_fractions = None, prot_measure_ggdw = None, constraints = None):
 #
@@ -149,10 +153,10 @@ if __name__ =="__main__":
     #increase_bounds()
     #simulate_wt_multi()
     simulate_prot()
-    fileRes = "C:/Users/sara/UMinho/Projects/DeCaF/GECKO_results/growth_variance.csv"
+    fileRes = str(RESULTS_DIR / "growth_variance.csv")
     #analysis_growth(fileRes)
 
-    fileRes = "C:/Users/sara/UMinho/Projects/DeCaF/GECKO_results/growth_KO_10.csv"
+    fileRes = str(RESULTS_DIR / "growth_KO_10.csv")
    # analysis_ko(fileRes)
 
 #if __name__ =="__main__":

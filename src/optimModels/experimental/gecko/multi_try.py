@@ -205,10 +205,14 @@ def parallel_evolution(candidates, args):
 
 
 if __name__ == '__main__':
+    from pathlib import Path
+    # git-ignored output folder: <repo>/examples/local/results
+    results_dir = Path(__file__).resolve().parents[4] / 'examples' / 'local' / 'results'
+    results_dir.mkdir(parents=True, exist_ok=True)
     args = {'max_generations': 1, 'candidate_max_size': 6, 'num_elites': 1, 'num_selected': 50,
             'crossover_rate': 0.9, 'mutation_rate': 0.4, 'new_candidates_rate': 0.4,
             'configuration': optimProbConf,
-            'results_file': 'C:/Users/BiSBII/Results/UO_newtry/KOx_newlevels_Gecko_SUCC_max6.csv',
+            'results_file': str(results_dir / 'KOx_newlevels_Gecko_SUCC_max6.csv'),
             'tournament_size': 3, '_ec': None, 'mp_nprocs': 4, 'mp_evaluator': evaluator}
     start = time.time()
     parallel_evaluation_mp(candidates, args)

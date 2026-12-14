@@ -1,3 +1,4 @@
+from pathlib import Path
 from cobra.io import read_sbml_model
 from reframed.io.sbml import load_cbmodel
 from optimModels.optimization.evaluation_functions import build_evaluation_function
@@ -7,7 +8,10 @@ from optimModels.utils.constantes import optimType
 from optimModels.utils.configurations import StoicConfigurations
 from optimModels.experimental.stoic.utils import fix_exchange_reactions_model
 
-basePath = "C:/Users/sara/UMinho/Projects/DeCaF/Optimizations/"
+MODELS_DIR = Path(__file__).resolve().parents[1] / "models" / "experimental"
+
+RESULTS_DIR = Path(__file__).resolve().parents[1] / "local" / "results"  # git-ignored output folder
+RESULTS_DIR.mkdir(parents=True, exist_ok=True)
 LEVELS = [1e-3, 1e-2, 1e-1, 0.5, 1, 5, 10, 50, 1e2, 5e2, 1e3, 1e4]
 
 """
@@ -22,13 +26,13 @@ This file contains several functions to perform different strain design strategi
 # type: Reaction Knockouts
 
 def reac_ko_optim(isMultiProc=False, size=1, withCobraPy=False):
-    SBML_FILE = "../../../examples/models/Ec_iAF1260.xml"
+    SBML_FILE = str(MODELS_DIR / "Ec_iAF1260.xml")
     if withCobraPy:
         model = read_sbml_model(SBML_FILE)
-        fileRes = basePath + "Results/optim_Ec_iAF1260_ko_cobra.csv"
+        fileRes = str(RESULTS_DIR / "optim_Ec_iAF1260_ko_cobra.csv")
     else:
         model = load_cbmodel(SBML_FILE, flavor="cobra")
-        fileRes = basePath + "Results/optim_Ec_iAF1260_ko.csv"
+        fileRes = str(RESULTS_DIR / "optim_Ec_iAF1260_ko.csv")
 
     simulProb = StoicSimulationProblem(model, objective={"Ec_biomass_iAF1260_core_59p81M": 1}, withCobraPy=withCobraPy)
     evalFunc = build_evaluation_function("targetFlux", ["Ec_biomass_iAF1260_core_59p81M"])
@@ -42,10 +46,10 @@ def reac_ko_optim(isMultiProc=False, size=1, withCobraPy=False):
 # type: find best medium composition
 
 def medium_SC_Etanol_optim(isMultiProc=False, size=1, withCobraPy=False):
-    SBML_FILE = "../../../examples/models/iMM904.xml"
+    SBML_FILE = str(MODELS_DIR / "iMM904.xml")
 
     model = load_cbmodel(SBML_FILE, flavor="fbc2")
-    fileRes = basePath + "Results/optim_iMM904_etanol.csv"
+    fileRes = str(RESULTS_DIR / "optim_iMM904_etanol.csv")
     simulProb = StoicSimulationProblem(model, objective={"R_BIOMASS_SC5_notrace": 1},
                                        withCobraPy=withCobraPy)
     fba = simulProb.simulate()
@@ -83,10 +87,10 @@ def medium_SC_Etanol_optim(isMultiProc=False, size=1, withCobraPy=False):
 # type: find best medium composition
 
 def medium_SC_Etanol_Levels_optim(isMultiProc=False, size=1, withCobraPy=False):
-    SBML_FILE = "../../../examples/models/iMM904.xml"
+    SBML_FILE = str(MODELS_DIR / "iMM904.xml")
 
     model = load_cbmodel(SBML_FILE, flavor="fbc2")
-    fileRes = basePath + "Results/optim_iMM904_etanol_levels.csv"
+    fileRes = str(RESULTS_DIR / "optim_iMM904_etanol_levels.csv")
     simulProb = StoicSimulationProblem(model, objective={"R_BIOMASS_SC5_notrace": 1},
                                        withCobraPy=withCobraPy)
     fba = simulProb.simulate()
@@ -122,9 +126,9 @@ def medium_SC_Etanol_Levels_optim(isMultiProc=False, size=1, withCobraPy=False):
 # type: find best medium composition
 
 def medium_SC_optim(isMultiProc=False, size=1, withCobraPy=False):
-    SBML_FILE = "../../../examples/models/iMM904.xml"
+    SBML_FILE = str(MODELS_DIR / "iMM904.xml")
     model = load_cbmodel(SBML_FILE, flavor="fbc2")
-    fileRes = basePath + "Results/optim_iMM904_medium.csv"
+    fileRes = str(RESULTS_DIR / "optim_iMM904_medium.csv")
 
     simulProb = StoicSimulationProblem(model, objective={"R_BIOMASS_SC5_notrace": 1}, withCobraPy=withCobraPy)
 
@@ -153,13 +157,13 @@ def medium_SC_optim(isMultiProc=False, size=1, withCobraPy=False):
 # Obj Func: Minimum number of reaction (MinNumberReac with at least 0.75 of WT growth)
 # type: find best medium composition
 def medium_optim(isMultiProc=False, size=1, withCobraPy=False):
-    SBML_FILE = "../../../examples/models/Ec_iAF1260.xml"
+    SBML_FILE = str(MODELS_DIR / "Ec_iAF1260.xml")
     if withCobraPy:
         model = read_sbml_model(SBML_FILE)
-        fileRes = basePath + "Results/optim_Ec_iAF1260_medium_cobra.csv"
+        fileRes = str(RESULTS_DIR / "optim_Ec_iAF1260_medium_cobra.csv")
     else:
         model = load_cbmodel(SBML_FILE, flavor="cobra")
-        fileRes = basePath + "Results/optim_Ec_iAF1260_medium.csv"
+        fileRes = str(RESULTS_DIR / "optim_Ec_iAF1260_medium.csv")
 
     simulProb = StoicSimulationProblem(model, objective={"R_Ec_biomass_iAF1260_core_59p81M": 1},
                                        withCobraPy=withCobraPy)
@@ -192,10 +196,10 @@ def medium_optim(isMultiProc=False, size=1, withCobraPy=False):
 # Obj Func: Minimum number of uptake reactions (MinNumberReac with production of a minimum of R_EX_lac_L_e)
 # type: find best medium composition
 def medium_Lactate_optim(isMultiProc=False, size=1, withCobraPy=False):
-    SBML_FILE = "../../../examples/models/Ec_iAF1260.xml"
+    SBML_FILE = str(MODELS_DIR / "Ec_iAF1260.xml")
     modelaux = load_cbmodel(SBML_FILE, flavor="cobra")
     model = fix_exchange_reactions_model(modelaux)
-    fileRes = basePath + "Results/optim_Ec_iAF1260_medium_lactate.csv"
+    fileRes = str(RESULTS_DIR / "optim_Ec_iAF1260_medium_lactate.csv")
     simulProb = StoicSimulationProblem(model, objective={"R_Ec_biomass_iAF1260_core_59p81M": 1},
                                        withCobraPy=withCobraPy)
 
@@ -232,10 +236,10 @@ def medium_Lactate_optim(isMultiProc=False, size=1, withCobraPy=False):
 # Obj Func: Minimum number of uptake reactions with lower levels that maximizes the production of target compound (MinNumberReacAndMaxFluxWithLevels with production of R_EX_succ_e)
 # type: find best medium composition
 def medium_reac_ko_optim(isMultiProc=False, size=[5, 5], withCobraPy=False):
-    SBML_FILE = "../../../examples/models/Ec_iAF1260.xml"
+    SBML_FILE = str(MODELS_DIR / "Ec_iAF1260.xml")
     model = load_cbmodel(SBML_FILE, flavor="cobra")
     newModel = fix_exchange_reactions_model(model)
-    fileRes = basePath + "Results/optim_Ec_iAF1260_medium_ko_succ.csv"
+    fileRes = str(RESULTS_DIR / "optim_Ec_iAF1260_medium_ko_succ.csv")
     simulProb = StoicSimulationProblem(newModel, objective={"R_Ec_biomass_iAF1260_core_59p81M": 1},
                                        withCobraPy=withCobraPy)
 
@@ -269,10 +273,10 @@ def medium_reac_ko_optim(isMultiProc=False, size=[5, 5], withCobraPy=False):
 # Obj Func: BPY (maximizes the production of succinate by the community model)
 # type: reaction knockouts
 def reac_ko_optim_CM(isMultiProc=False, size=1, withCobraPy=False):
-    SBML_FILE = basePath + "Data/EC_SC_model.xml"
+    SBML_FILE = str(MODELS_DIR / "EC_SC_model.xml")
     modelaux = load_cbmodel(SBML_FILE, exchange_detection_mode="R_EX_")
     model = fix_exchange_reactions_model(modelaux)
-    fileRes = basePath + "Results/optim_Community_KO.csv"
+    fileRes = str(RESULTS_DIR / "optim_Community_KO.csv")
 
     for r_id, rxn in model.reactions.items():
         if r_id.startswith('R_EX_'):  # ou tambem podes fazer if rxn.is_exchange:
@@ -291,10 +295,10 @@ def reac_ko_optim_CM(isMultiProc=False, size=1, withCobraPy=False):
 # Obj Func: BP_MinModifications (maximizes the production of succinate with the minimum of uptakes)
 # type: find best medium compoisition and kO
 def reac_ko_medium_optim_CM(isMultiProc=False, size=(1,1), withCobraPy=False):
-    SBML_FILE = basePath + "Data/EC_SC_model.xml"
+    SBML_FILE = str(MODELS_DIR / "EC_SC_model.xml")
     modelaux = load_cbmodel(SBML_FILE, exchange_detection_mode="R_EX_")
     model = fix_exchange_reactions_model(modelaux)
-    fileRes = basePath + "Results/optim_Community_KO_medium_pFBA.csv"
+    fileRes = str(RESULTS_DIR / "optim_Community_KO_medium_pFBA.csv")
 
     for r_id, rxn in model.reactions.items():
         if r_id.startswith('R_EX_'):  # ou tambem podes fazer if rxn.is_exchange:

@@ -1,5 +1,4 @@
 import os
-import optimModels
 from reframed import load_cbmodel
 from optimModels.experimental.community.CModel import CModel
 from optimModels.experimental.community.ea_setup import change_config
@@ -40,8 +39,8 @@ if __name__ == "__main__":
     # Load any amount of models in framed objects
     # All of the models should be loaded in the same notation style
     # The 10 models loaded below were arbitrarily chosen
-    optimmodels_path = os.path.dirname(optimModels.__file__)
-    models_path = os.path.abspath(os.path.join(optimmodels_path, "examples", "models"))
+    models_path = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "models",
+                                               "experimental"))
 
     model1 = "Yokenella_regensburgei_ATCC_43003.xml"
     model2 = "Acinetobacter_junii_SH205.xml"

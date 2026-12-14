@@ -1,3 +1,4 @@
+from pathlib import Path
 from optimModels.model.kineticModel import load_kinetic_model
 from reframed.cobra.simulation import FBA, pFBA
 from reframed.io.sbml import load_cbmodel
@@ -5,6 +6,8 @@ from optimModels.experimental.stoic.simulation import StoicSimulationProblem
 from optimModels.simulation.simul_problems import KineticSimulationProblem
 from optimModels.simulation.override_simul_problem import  OverrideKineticSimulProblem
 from optimModels.experimental.stoic.utils import fix_exchange_reactions_model
+
+MODELS_DIR = Path(__file__).resolve().parents[1] / "models" / "experimental"
 
 ##################################################################################
 # File used to validate some of the results obtained in the optimization process #
@@ -14,7 +17,7 @@ from optimModels.experimental.stoic.utils import fix_exchange_reactions_model
 # model: community model
 # objective: Maximize succinate production with a biomass >0.55
 def medium_test():
-    SBML_FILE = "../../../examples/models/EC_SC_model.xml"
+    SBML_FILE = str(MODELS_DIR / "EC_SC_model.xml")
     model = load_cbmodel(SBML_FILE)
     model2 = fix_exchange_reactions_model(model)
 
@@ -56,7 +59,7 @@ def medium_test():
 # model: Ec_iAF1260
 # objective: Maximize succinate production with a biomass >0.55
 def cbm_simulation_iAF():
-    SBML_FILE = "../../../examples/models/Ec_iAF1260.xml"
+    SBML_FILE = str(MODELS_DIR / "Ec_iAF1260.xml")
     model = load_cbmodel(SBML_FILE, flavor="cobra")
     constraints = {'R_Ec_biomass_iAF1260_core_59p81M': (0.55, 9999)}
 
@@ -74,7 +77,7 @@ def cbm_simulation_iAF():
 # model: iMM904
 # objective: Ethanol production with medium definition (other uptake reactions are defined in the model) and limit of biomass production
 def cbm_simulation():
-    SBML_FILE = "../../../examples/models/iMM904.xml"
+    SBML_FILE = str(MODELS_DIR / "iMM904.xml")
     model = load_cbmodel(SBML_FILE, flavor="fbc2")
 
     constraints = {'R_EX_so4_e': (-10000,0), 'R_EX_o2_e': (-50,0), 'R_EX_gam6p_e': (-10,0), 'R_EX_melib_e': (-5,0)}
