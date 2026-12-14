@@ -117,6 +117,26 @@ Things the deprecation warnings cannot cover:
 - **Keyword arguments of helpers.** `findBestSolutions(population, eaConfig)` now calls its
   second parameter `evolutionary_algorithm_config`. Positional calls are unaffected.
 
+## Choosing the parameters to optimize
+
+`load_kinetic_model` now records every constant parameter of every rate law in
+`model.reaction_parameters` (see `model.parameters_table()`), and `model.select_parameters()`
+chooses which ones an optimization may change. Behaviour that changed:
+
+- **A regex `param_map` is matched against parameter ids**, not against the rate-law text. For
+  patterns such as `r"(rmax\w*)"` the result is the same; a pattern that relied on matching
+  species or other text in the rate law no longer does.
+- **A dict `param_map` is checked**: a reaction that does not exist, or a parameter that its rate
+  law does not use, raises `ValueError` instead of being silently ignored. Local parameters can be
+  named with or without the reaction prefix (`Vmax` or `PGI_Vmax`).
+- **Local parameters whose name several reactions share** are identified as
+  `<reaction>_<name>`. Before, selecting `Vmax` in several reactions made the optimization treat
+  them as one parameter.
+- `set_reactions_parameters_factors()` still stores a mapping as given, without checks.
+
+SBML function definitions are now expanded when the model is loaded. Before, a rate law that
+called one failed during simulation with `NameError`.
+
 ## Known issues in the experimental code
 
 These problems were found while reviewing the code and were left as they are:

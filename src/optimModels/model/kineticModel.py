@@ -1,4 +1,6 @@
+import ast
 from collections import OrderedDict
+from collections.abc import Mapping
 from graphlib import TopologicalSorter
 import math
 import re
@@ -10,10 +12,18 @@ def load_kinetic_model(filename, param_map=None):
     """
     Load a dynamic kinetic model from an SBML file using libSBML and reframed's Model base.
 
+    Every constant parameter used in each rate law is recorded in ``model.reaction_parameters``
+    (see ``model.parameters_table()``). Which of them an optimization may change is chosen with
+    ``param_map`` here, or later with ``model.select_parameters()``.
+
+    SBML function definitions are expanded into the rate laws and rules that call them.
+
     Args:
         filename (str): Path to the SBML file.
-        param_map (dict | str | None): Mapping of {reaction_id: [param1, param2]} or a regex
-            pattern used to extract modifiable parameters from rate laws.
+        param_map (dict | str | list | None): Parameters the optimization may change, in any form
+            accepted by ``KineticModel.select_parameters``: a dict ``{reaction_id: [param_id, ...]}``,
+            a regex matched against the parameter ids of each rate law, or a list of parameter ids.
+            None (default) selects nothing.
 
     Returns:
         KineticModel
@@ -23,6 +33,12 @@ def load_kinetic_model(filename, param_map=None):
 
     if sbml_model is None:
         raise IOError(f"Failed to load SBML model from '{filename}'.")
+
+    # 0. Function definitions: inline every call (e.g. COPASI's "Function_for_<reaction>(...)") so
+    #    rate laws and rules only use parameters, species and built-in math functions.
+    if sbml_model.getNumFunctionDefinitions() > 0:
+        _expand_function_definitions(document, filename)
+        sbml_model = document.getModel()
 
     model = KineticModel(sbml_model.getId() or "kinetic_model")
 
@@ -108,19 +124,25 @@ def load_kinetic_model(filename, param_map=None):
 
     # Parse expressions into Python syntax
     model._set_parsed_attr()
+    model._check_expressions()
 
-    if isinstance(param_map, str):
-        extracted = OrderedDict(
-            (r_id, re.findall(param_map, ratelaw))
-            for r_id, ratelaw in model.ratelaws.items()
-        )
-        model.reac_params_factors = OrderedDict(
-            (r_id, params) for r_id, params in extracted.items() if params
-        )
-    else:
-        model.set_reactions_parameters_factors(param_map)
+    model.select_parameters(param_map)
 
     return model
+
+
+def _expand_function_definitions(document, filename):
+    """Replace every call to an SBML function definition by the function body (in place)."""
+    properties = libsbml.ConversionProperties()
+    properties.addOption("expandFunctionDefinitions", True)
+    status = document.convert(properties)
+    if status != libsbml.LIBSBML_OPERATION_SUCCESS:
+        errors = document.getErrorLog().toString().strip()
+        raise ValueError(
+            f"Could not expand the SBML function definitions of '{filename}' (libSBML status {status})."
+            + (f"\n{errors}" if errors else "")
+        )
+    # A call left unexpanded is reported by KineticModel._check_expressions as an undefined name.
 
 
 def _piecewise(*args):
@@ -129,6 +151,29 @@ def _piecewise(*args):
         if args[i + 1]:
             return args[i]
     return args[-1] if len(args) % 2 == 1 else 0.0
+
+
+# Names available to the compiled ODE besides x, v, p, r and t (SBML math functions and constants).
+_ODE_NAMESPACE = {
+    "math": math,
+    "exp": math.exp,
+    "log": math.log,
+    "ln": math.log,
+    "log10": math.log10,
+    "sqrt": math.sqrt,
+    "pow": math.pow,
+    "sin": math.sin,
+    "cos": math.cos,
+    "tan": math.tan,
+    "abs": abs,
+    "min": min,
+    "max": max,
+    "floor": math.floor,
+    "ceil": math.ceil,
+    "pi": math.pi,
+    "exponentiale": math.e,
+    "piecewise": _piecewise,
+}
 
 
 class KineticModel(Model):
@@ -147,7 +192,9 @@ class KineticModel(Model):
         self.ratelaws = OrderedDict()
         self.assignment_rules = OrderedDict()
 
-        self.reac_params_factors = OrderedDict()
+        self.reaction_parameters = OrderedDict()  # every constant parameter of each rate law
+        self._parameter_names = OrderedDict()     # {reaction_id: [(param id, name in the rate law, scope)]}
+        self.reac_params_factors = OrderedDict()  # the ones an optimization may change
         self.parsed_rates = OrderedDict()
         self.parsed_rules = OrderedDict()
         self.parsed_xdot = OrderedDict()
@@ -213,6 +260,7 @@ class KineticModel(Model):
             (r_id, self._parse_expression(ratelaw, rxn_id=r_id))
             for r_id, ratelaw in self.ratelaws.items()
         )
+        self._index_rate_law_parameters()
 
         # 3. Build mass balance expressions (dx/dt) for non-boundary metabolites
         self.parsed_xdot = OrderedDict()
@@ -312,23 +360,7 @@ class KineticModel(Model):
         if params:
             p.update(params)
 
-        exec_globals = {
-            "__builtins__": {},
-            "math": math,
-            "exp": math.exp,
-            "log": math.log,
-            "ln": math.log,
-            "log10": math.log10,
-            "sqrt": math.sqrt,
-            "pow": math.pow,
-            "sin": math.sin,
-            "cos": math.cos,
-            "tan": math.tan,
-            "abs": abs,
-            "min": min,
-            "max": max,
-            "piecewise": _piecewise,
-        }
+        exec_globals = {"__builtins__": {}, **_ODE_NAMESPACE}
         local_ns = {}
         exec(self.build_ode(factors), exec_globals, local_ns)
         compiled_ode = local_ns["ode_func"]
@@ -348,5 +380,165 @@ class KineticModel(Model):
         return f
 
     def set_reactions_parameters_factors(self, param_map):
-        """Set the modifiable parameters per reaction: {reaction_id: [param1, param2]}."""
+        """Set the modifiable parameters per reaction, as given and without checks: {reaction_id: [param1, param2]}.
+
+        Prefer select_parameters(), which checks the ids against the rate laws.
+        """
         self.reac_params_factors = OrderedDict(param_map) if param_map else OrderedDict()
+
+    def _index_rate_law_parameters(self):
+        """
+        Record the constant parameters of every parsed rate law (reaction_parameters).
+
+        A parameter is identified by its id as written in the rate law, except a local parameter
+        whose name is also used by another reaction (or by a global parameter): it is identified as
+        "<reaction_id>_<name>", so each reaction's copy can be changed on its own.
+        """
+        found = OrderedDict()
+        for r_id, parsed in self.parsed_rates.items():
+            entries = []
+            for key in re.findall(r"p\['(.*?)'\]", parsed):
+                if key in self.compartments:
+                    continue
+                local = key.startswith(f"{r_id}_") and key in self.local_params
+                entry = (key[len(r_id) + 1:] if local else key, "local" if local else "global")
+                if entry not in entries:
+                    entries.append(entry)
+            found[r_id] = entries
+
+        local_name_count = {}
+        for entries in found.values():
+            for name, scope in entries:
+                if scope == "local":
+                    local_name_count[name] = local_name_count.get(name, 0) + 1
+
+        self._parameter_names = OrderedDict()
+        for r_id, entries in found.items():
+            self._parameter_names[r_id] = [
+                (f"{r_id}_{name}" if scope == "local" and (local_name_count[name] > 1 or name in self.global_params)
+                 else name, name, scope)
+                for name, scope in entries
+            ]
+        self.reaction_parameters = OrderedDict(
+            (r_id, [param_id for param_id, _, _ in entries]) for r_id, entries in self._parameter_names.items()
+        )
+
+    def _resolve_parameter(self, r_id, name):
+        """The parameter id used for `name` in the rate law of `r_id` (accepts either spelling), or None."""
+        for param_id, bare, scope in self._parameter_names.get(r_id, ()):
+            if name == param_id or name == bare or (scope == "local" and name == f"{r_id}_{bare}"):
+                return param_id
+        return None
+
+    def parameter_value(self, r_id, param_id):
+        """Value of a parameter as seen by a reaction's rate law."""
+        for p_id, bare, scope in self._parameter_names[r_id]:
+            if p_id == param_id:
+                return self.local_params[f"{r_id}_{bare}"] if scope == "local" else self.global_params[bare]
+        raise KeyError(f"'{param_id}' is not a parameter of the rate law of '{r_id}'")
+
+    def parameters_table(self):
+        """
+        Every constant parameter of every rate law, to choose what an optimization may change.
+
+        Returns:
+            pandas.DataFrame: one row per (reaction, parameter) with columns
+            reaction, parameter (the id to use in select_parameters and factors),
+            name (as written in the rate law), scope ("local" to the reaction or "global"), value,
+            n_reactions (number of rate laws that use this parameter id: a factor on a shared global
+            parameter is applied only to the reactions it is selected for) and
+            selected (whether it is in reac_params_factors).
+        """
+        import pandas as pd
+
+        usage = {}
+        for params in self.reaction_parameters.values():
+            for p_id in params:
+                usage[p_id] = usage.get(p_id, 0) + 1
+        rows = [
+            (r_id, p_id, bare, scope, self.parameter_value(r_id, p_id), usage[p_id],
+             p_id in self.reac_params_factors.get(r_id, ()))
+            for r_id, entries in self._parameter_names.items() for p_id, bare, scope in entries
+        ]
+        return pd.DataFrame(rows, columns=["reaction", "parameter", "name", "scope", "value",
+                                           "n_reactions", "selected"])
+
+    def select_parameters(self, selection):
+        """
+        Choose which parameters an optimization may change (stored in reac_params_factors).
+
+        Only parameters that appear in a reaction's rate law can be selected for it (see
+        reaction_parameters and parameters_table()); anything else raises ValueError, so a typo
+        cannot be silently ignored. A local parameter can be named either way ("Vmax" or
+        "PGI_Vmax"); it is stored under its id in reaction_parameters.
+
+        Args:
+            selection: one of
+                - dict ``{reaction_id: [param_id, ...]}``: exactly these;
+                - str: a regex; every parameter whose id or name it matches (``re.search``) is
+                  selected, e.g. ``r"^(rmax|Vm|Kcat)"``;
+                - list/tuple/set of parameter ids or names: each is selected in every rate law that
+                  uses it;
+                - None or empty: nothing.
+
+        Returns:
+            OrderedDict: the new reac_params_factors, {reaction_id: [param_id, ...]}.
+        """
+        if not selection:
+            chosen = OrderedDict()
+        elif isinstance(selection, str):
+            pattern = re.compile(selection)
+            chosen = OrderedDict(
+                (r_id, [p_id for p_id, bare, _ in entries if pattern.search(p_id) or pattern.search(bare)])
+                for r_id, entries in self._parameter_names.items()
+            )
+        elif isinstance(selection, Mapping):
+            problems, chosen = [], OrderedDict()
+            for r_id, names in selection.items():
+                if r_id not in self.reaction_parameters:
+                    problems.append(f"'{r_id}' is not a reaction of the model")
+                    continue
+                resolved = [self._resolve_parameter(r_id, name) for name in names]
+                unknown = [name for name, p_id in zip(names, resolved) if p_id is None]
+                if unknown:
+                    problems.append(f"{unknown} not in the rate law of '{r_id}' "
+                                    f"(its parameters: {self.reaction_parameters[r_id]})")
+                chosen[r_id] = list(dict.fromkeys(p_id for p_id in resolved if p_id is not None))
+            if problems:
+                raise ValueError("Cannot select these parameters:\n- " + "\n- ".join(problems))
+        else:
+            wanted = list(dict.fromkeys(selection))
+            chosen, matched = OrderedDict(), set()
+            for r_id in self._parameter_names:
+                params = []
+                for name in wanted:
+                    p_id = self._resolve_parameter(r_id, name)
+                    if p_id is not None:
+                        matched.add(name)
+                        if p_id not in params:
+                            params.append(p_id)
+                chosen[r_id] = params
+            unknown = [name for name in wanted if name not in matched]
+            if unknown:
+                raise ValueError(f"These parameters are not used by any rate law: {unknown}")
+        self.reac_params_factors = OrderedDict((r_id, params) for r_id, params in chosen.items() if params)
+        return self.reac_params_factors
+
+    def _check_expressions(self):
+        """Fail at load time, with the culprit named, if an expression uses something the ODE cannot evaluate."""
+        allowed = {"x", "v", "p", "r", "t", *_ODE_NAMESPACE}
+        expressions = [("assignment rule", k, e) for k, e in self.parsed_rules.items()]
+        expressions += [("rate law", k, e) for k, e in self.parsed_rates.items()]
+        problems = []
+        for kind, key, expr in expressions:
+            try:
+                tree = ast.parse(expr, mode="eval")
+            except SyntaxError as error:
+                problems.append(f"{kind} of '{key}' is not valid Python ({error.msg}): {expr}")
+                continue
+            unknown = sorted({node.id for node in ast.walk(tree)
+                              if isinstance(node, ast.Name) and node.id not in allowed})
+            if unknown:
+                problems.append(f"{kind} of '{key}' uses undefined names {unknown}")
+        if problems:
+            raise ValueError("The model uses names optimModels cannot evaluate:\n- " + "\n- ".join(problems))

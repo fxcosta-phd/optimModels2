@@ -63,12 +63,34 @@ MODEL_FILE = "examples/models/chassagnole2002.xml"
 
 ### Loading a kinetic model
 
-`param_map` selects the parameters that can be manipulated: a regex applied to the rate laws
-(here every `rmax*` vMax parameter) or a dict `{reaction_id: [param_id, ...]}`.
+`param_map` selects the parameters that can be manipulated: a regex matched against the parameter
+ids of each rate law (here every `rmax*` vMax parameter), a list of parameter ids, or a dict
+`{reaction_id: [param_id, ...]}`.
 
 ```python
 model = load_kinetic_model(MODEL_FILE, param_map=r"(rmax\w*)")
 ```
+
+SBML function definitions are expanded into the rate laws that call them.
+
+#### Choosing the parameters to optimize
+
+Every constant parameter of every rate law is recognized when the model is loaded, whatever its
+name. This matters for models assembled from several sources, where no single regex fits
+(`rmaxANS`, `Kcat17AKGDH`, `KfICDHyr`, `CS`, `VmfPPS`, ...). Inspect them and choose:
+
+```python
+model.reaction_parameters["vPGI"]  # ['rmaxPGI', 'KPGIeq', ...]
+model.parameters_table()           # reaction, parameter, name, scope, value, n_reactions, selected
+
+model.select_parameters({"vPGI": ["rmaxPGI"], "vPFK": ["rmaxPFK"]})  # exactly these
+model.select_parameters(["rmaxPGI", "rmaxPFK"])                     # wherever they are used
+model.select_parameters(r"^(rmax|Vm|Kcat)")                         # by regex
+```
+
+A name that a rate law does not use raises `ValueError`, so a typo cannot be silently ignored.
+A local parameter whose name several reactions share (e.g. `Vmax`) is identified as
+`<reaction>_<name>` (`PGI_Vmax`), so each reaction's copy is optimized on its own.
 
 ### Simulation
 

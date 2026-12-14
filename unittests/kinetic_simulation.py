@@ -88,6 +88,198 @@ class TestLoadKineticModel:
         assert "vPGI_rmaxPGI" in model.local_params
 
 
+# ---------------------------------------------------------------------------
+# SBML function definitions and parameters with mixed naming conventions
+# ---------------------------------------------------------------------------
+# Constant values of the small model below; its steady state can be computed by hand.
+MIXED = {"A": 2.0, "rmaxANS": 3.0, "KmANS": 1.0, "Kcat17AKGDH": 0.5, "VmfPPS": 1.5,
+         "KfICDHyr": 0.25, "CS": 4.0, "Defaultmc": 1.0}
+
+
+def _write_mixed_naming_model(path):
+    """
+    A -> B -> C -> D -> (out), with B -> (out) as a branch. It reproduces two features of models
+    assembled from several published sources and exported by COPASI:
+
+    - rate laws call SBML function definitions named "Function_for_<reaction>";
+    - parameter names follow no single convention (rmaxANS, Kcat17AKGDH, KfICDHyr, CS, VmfPPS),
+      KmANS is local to R_ANS and Defaultmc is a global shared by two rate laws.
+    """
+    import libsbml
+
+    doc = libsbml.SBMLDocument(2, 4)
+    sbml = doc.createModel()
+    sbml.setId("mixed_naming")
+    compartment = sbml.createCompartment()
+    compartment.setId("cell")
+    compartment.setSize(1.0)
+
+    for f_id, formula in [("Function_for_R_ANS", "lambda(V, S, Km, V * S / (Km + S))"),
+                          ("Function_for_R_ICDHyr", "lambda(k, S, k * S)")]:
+        function = sbml.createFunctionDefinition()
+        function.setId(f_id)
+        function.setMath(libsbml.parseL3Formula(formula))
+
+    for s_id in "ABCD":
+        species = sbml.createSpecies()
+        species.setId(s_id)
+        species.setCompartment("cell")
+        species.setInitialConcentration(MIXED["A"] if s_id == "A" else 0.0)
+        species.setBoundaryCondition(s_id == "A")
+        species.setConstant(s_id == "A")
+
+    for p_id in ["rmaxANS", "Kcat17AKGDH", "VmfPPS", "KfICDHyr", "CS", "Defaultmc"]:
+        parameter = sbml.createParameter()
+        parameter.setId(p_id)
+        parameter.setValue(MIXED[p_id])
+        parameter.setConstant(True)
+
+    reactions = [
+        ("R_ANS", "A", "B", "cell * Function_for_R_ANS(rmaxANS, A, KmANS)", {"KmANS": MIXED["KmANS"]}),
+        ("R_AKGDH", "B", "C", "Kcat17AKGDH * B / Defaultmc", {}),
+        ("R_PPS", "B", None, "VmfPPS * B / Defaultmc", {}),
+        ("R_ICDHyr", "C", "D", "Function_for_R_ICDHyr(KfICDHyr, C)", {}),
+        ("R_CS", "D", None, "CS * D", {}),
+    ]
+    for r_id, substrate, product, formula, local_params in reactions:
+        reaction = sbml.createReaction()
+        reaction.setId(r_id)
+        reaction.setReversible(False)
+        reaction.createReactant().setSpecies(substrate)
+        if product:
+            reaction.createProduct().setSpecies(product)
+        law = reaction.createKineticLaw()
+        for lp_id, value in local_params.items():
+            local = law.createParameter()
+            local.setId(lp_id)
+            local.setValue(value)
+        law.setMath(libsbml.parseL3Formula(formula))
+
+    assert libsbml.writeSBMLToFile(doc, str(path))
+    return str(path)
+
+
+@pytest.fixture
+def mixed_model_file(tmp_path):
+    return _write_mixed_naming_model(tmp_path / "mixed_naming.xml")
+
+
+def _mixed_steady_state():
+    v_ans = MIXED["rmaxANS"] * MIXED["A"] / (MIXED["KmANS"] + MIXED["A"])
+    b = v_ans * MIXED["Defaultmc"] / (MIXED["Kcat17AKGDH"] + MIXED["VmfPPS"])
+    c = MIXED["Kcat17AKGDH"] * b / (MIXED["Defaultmc"] * MIXED["KfICDHyr"])
+    d = MIXED["KfICDHyr"] * c / MIXED["CS"]
+    return {"B": b, "C": c, "D": d}
+
+
+class TestFunctionDefinitions:
+    def test_function_calls_are_expanded_into_the_rate_laws(self, mixed_model_file):
+        loaded = load_kinetic_model(mixed_model_file)
+        assert "Function_for_" not in loaded.ratelaws["R_ANS"]
+        assert "rmaxANS" in loaded.ratelaws["R_ANS"] and "KmANS" in loaded.ratelaws["R_ANS"]
+
+    def test_model_with_function_definitions_simulates_to_the_right_steady_state(self, mixed_model_file):
+        result = kinetic_simulation(load_kinetic_model(mixed_model_file))
+        assert result.get_solver_status() == solverStatus.OPTIMAL
+        concentrations = result.get_steady_state_concentrations()
+        for s_id, expected in _mixed_steady_state().items():
+            assert concentrations[s_id] == pytest.approx(expected, rel=1e-5)
+
+    def test_undefined_names_are_reported_when_loading(self):
+        kinetic = KineticModel("m")
+        kinetic.parsed_rates = OrderedDict([("r1", "Function_for_r1(p['k'], x[0])")])
+        with pytest.raises(ValueError, match=r"rate law of 'r1' uses undefined names \['Function_for_r1'\]"):
+            kinetic._check_expressions()
+
+
+class TestParameterRecognition:
+    def test_every_parameter_of_every_rate_law_is_recognized(self, mixed_model_file):
+        loaded = load_kinetic_model(mixed_model_file)
+        assert dict(loaded.reaction_parameters) == {
+            "R_ANS": ["rmaxANS", "KmANS"],  # also those passed as function arguments
+            "R_AKGDH": ["Kcat17AKGDH", "Defaultmc"],
+            "R_PPS": ["VmfPPS", "Defaultmc"],
+            "R_ICDHyr": ["KfICDHyr"],
+            "R_CS": ["CS"],
+        }
+        assert len(loaded.reac_params_factors) == 0  # nothing is selected unless asked for
+
+    def test_parameters_table(self, mixed_model_file):
+        loaded = load_kinetic_model(mixed_model_file)
+        loaded.select_parameters({"R_CS": ["CS"]})
+        table = loaded.parameters_table().set_index(["reaction", "parameter"])
+        assert list(table.columns) == ["name", "scope", "value", "n_reactions", "selected"]
+        assert table.loc[("R_ANS", "KmANS"), "scope"] == "local"
+        assert table.loc[("R_ANS", "rmaxANS"), "value"] == MIXED["rmaxANS"]
+        assert table.loc[("R_PPS", "Defaultmc"), "n_reactions"] == 2
+        assert table["selected"].sum() == 1 and table.loc[("R_CS", "CS"), "selected"]
+
+    def test_unique_local_parameters_keep_their_names(self, model):
+        # Chassagnole's rmax* are local parameters with unique names: no reaction prefix
+        assert model.reaction_parameters["vPGI"][0] == "rmaxPGI"
+        assert "vPGI_rmaxPGI" not in model.reaction_parameters["vPGI"]
+
+    def test_local_parameters_shared_by_name_get_the_reaction_prefix(self):
+        millard = load_kinetic_model(_model_path(MILLARD))
+        assert "PGI_Vmax" in millard.reaction_parameters["PGI"]
+        assert "XCH_ACE1_Vmax" in millard.reaction_parameters["XCH_ACE1"]
+        vmax_ids = [p for params in millard.reaction_parameters.values() for p in params if p.endswith("_Vmax")]
+        assert len(vmax_ids) == len(set(vmax_ids)) > 1  # one independent id per reaction
+
+
+class TestSelectParameters:
+    def test_dict_selects_exactly_what_is_given(self, mixed_model_file):
+        loaded = load_kinetic_model(mixed_model_file)
+        selected = loaded.select_parameters({"R_ANS": ["rmaxANS"], "R_CS": ["CS"]})
+        assert dict(selected) == {"R_ANS": ["rmaxANS"], "R_CS": ["CS"]}
+        assert loaded.reac_params_factors is selected
+
+    def test_regex_matches_parameter_ids(self, mixed_model_file):
+        loaded = load_kinetic_model(mixed_model_file, param_map=r"^(rmax|Kcat|Kf|Vm)")
+        assert dict(loaded.reac_params_factors) == {
+            "R_ANS": ["rmaxANS"], "R_AKGDH": ["Kcat17AKGDH"], "R_PPS": ["VmfPPS"], "R_ICDHyr": ["KfICDHyr"]}
+
+    def test_list_selects_each_parameter_wherever_it_is_used(self, mixed_model_file):
+        loaded = load_kinetic_model(mixed_model_file)
+        loaded.select_parameters(["CS", "Defaultmc"])
+        assert dict(loaded.reac_params_factors) == {
+            "R_AKGDH": ["Defaultmc"], "R_PPS": ["Defaultmc"], "R_CS": ["CS"]}
+
+    def test_typos_and_unknown_reactions_raise(self, mixed_model_file, model):
+        loaded = load_kinetic_model(mixed_model_file)
+        with pytest.raises(ValueError, match=r"\['rmaxCS'\] not in the rate law of 'R_CS'"):
+            loaded.select_parameters({"R_CS": ["rmaxCS"]})
+        with pytest.raises(ValueError, match="'R_XYZ' is not a reaction"):
+            loaded.select_parameters({"R_XYZ": ["CS"]})
+        with pytest.raises(ValueError, match="not used by any rate law"):
+            loaded.select_parameters(["maxG6PDH"])
+        with pytest.raises(ValueError, match="maxG6PDH"):
+            model.select_parameters({"vG6PDH": ["maxG6PDH"]})
+
+    def test_none_clears_the_selection(self, mixed_model_file):
+        loaded = load_kinetic_model(mixed_model_file, param_map=["CS"])
+        assert loaded.select_parameters(None) == OrderedDict()
+
+    def test_local_parameters_accept_both_spellings(self):
+        millard = load_kinetic_model(_model_path(MILLARD))
+        assert dict(millard.select_parameters({"PGI": ["Vmax"]})) == {"PGI": ["PGI_Vmax"]}
+        # a name shared by several reactions selects each reaction's own copy
+        by_name = millard.select_parameters(["Vmax"])
+        assert len(by_name) > 1 and all(params == [f"{r_id}_Vmax"] for r_id, params in by_name.items())
+
+    def test_selected_factor_changes_only_its_own_reaction(self, mixed_model_file):
+        loaded = load_kinetic_model(mixed_model_file, param_map={"R_AKGDH": ["Defaultmc"]})
+        source = loaded.build_ode({"Defaultmc": 2})
+        akgdh = next(line for line in source.splitlines() if "r['R_AKGDH']" in line)
+        pps = next(line for line in source.splitlines() if "r['R_PPS']" in line)
+        assert "2 * p['Defaultmc']" in akgdh and "2 *" not in pps
+
+    def test_knockout_of_a_plainly_named_parameter(self, mixed_model_file):
+        loaded = load_kinetic_model(mixed_model_file, param_map={"R_CS": ["CS"]})
+        result = kinetic_simulation(loaded, factors={"CS": 0.0}, time=10.0)
+        assert result.get_steady_state_fluxes()["R_CS"] == 0
+
+
 class TestPiecewise:
     def test_returns_first_value_whose_condition_holds(self):
         assert _piecewise(1, True, 2, True, 3) == 1
