@@ -27,7 +27,7 @@ def print_results(file_path, population, optim_config):
         handle.write(
             "population_size;candidate_max_size;crossover_rate;mutation_rate;new_candidates_rate;num_elites\n"
         )
-        handle.write(";".join(map(str, optim_config.get_ea_configurations().get_default_config())) + "\n")
+        handle.write(";".join(map(str, optim_config.get_evolutionary_algorithm_configurations().get_default_config())) + "\n")
         handle.write("Generation;Fitness;Candidate;Reactions\n")
 
         for ind in population:
@@ -81,7 +81,7 @@ def cobra_optim(is_multiproc, size, max_generations=None):
 
 def mewpy_optim(is_multiproc, size, max_generations=1):
     """Modern replacement for the legacy cameo ReactionKnockoutOptimization benchmark."""
-    from mewpy.optimization import EA
+    from mewpy.optimization import EA as EvolutionaryAlgorithm
     from mewpy.optimization.evaluation import BPCY
     from mewpy.problems import RKOProblem
 
@@ -91,11 +91,11 @@ def mewpy_optim(is_multiproc, size, max_generations=1):
 
     evaluator = BPCY(biomass_id, product_id)
     problem = RKOProblem(model, fevaluation=[evaluator], candidate_max_size=size)
-    ea = EA(problem, max_generations=max_generations, mp=is_multiproc)
-    final_pop = ea.run()
+    evolutionary_algorithm = EvolutionaryAlgorithm(problem, max_generations=max_generations, mp=is_multiproc)
+    final_pop = evolutionary_algorithm.run()
 
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    ea.dataframe().to_csv(RESULTS_DIR / "optim_Ec_iAF1260_ko_mewpy.csv", index=False)
+    evolutionary_algorithm.dataframe().to_csv(RESULTS_DIR / "optim_Ec_iAF1260_ko_mewpy.csv", index=False)
     return final_pop
 
 

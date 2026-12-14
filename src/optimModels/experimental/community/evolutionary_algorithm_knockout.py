@@ -1,6 +1,6 @@
 import time
 from optimModels.experimental.community.CModel import *
-from optimModels.experimental.community.ea_setup import *
+from optimModels.experimental.community.evolutionary_algorithm_setup import *
 from copy import deepcopy
 from reframed import load_cbmodel
 
@@ -157,7 +157,7 @@ def evaluate(cmodel, popu, obj_list, cons, quantity = 0, fit_reacs = None):
                     cmodel.cmodel.reactions[reac].objective = objs[reac]
 
 
-def ea_run(
+def evolutionary_algorithm_run(
         option_list, list_of_models = None, cmodel = None,
         obj_list = None, cons = None, quantity = 0, fitness = None, goal = None
         ):
@@ -247,3 +247,9 @@ def ea_run(
 
 if __name__ == "__main__":
     pass
+
+
+# Names that spelled out "EA" keep working, with a DeprecationWarning.
+from optimModels._deprecation import renamed_attributes as _renamed_attributes  # noqa: E402
+
+__getattr__ = _renamed_attributes(__name__, __name__, {"ea_run": "evolutionary_algorithm_run"})

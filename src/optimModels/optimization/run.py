@@ -2,7 +2,7 @@ from optimModels.optimization.observers import load_population
 from optimModels._deprecation import moved_attributes
 from optimModels.optimization.decoders import DecoderReacKnockouts, DecoderReacUnderOverExpression
 from optimModels.optimization.evolutionary_computation import run_optimization, OptimProblemConfiguration, \
-    EAConfigurations
+    EvolutionaryAlgorithmConfigurations
 from optimModels.utils.constantes import optimType
 
 import itertools
@@ -13,12 +13,12 @@ def kinetic_strain_optim(simulProblem, objFunc=None, levels=None, type = optimTy
     Function to run the optimization process
     Args:
         simulProblem (KineticSimulationProblem): Simulation problem
-        evaluationFunc: evaluation function used in EA to calculate the fitness value of each candidate
+        evaluationFunc: evaluation function used by the evolutionary algorithm to calculate the fitness value of each candidate
         levels (list): List for under/expression of proteins (the levels should be set when type is *_UO
         type: type of optimization ( by default Reaction knockouts)
         criticalReacs (list): list of reactions that should not be considered in the optimization
         isMultiProc (bool): use multiprocessing
-        candidateSize (int):  (by default use the size defined in EAConfigurations.MAX_CANDIDATE_SIZE)
+        candidateSize (int):  (by default use the size defined in EvolutionaryAlgorithmConfigurations.MAX_CANDIDATE_SIZE)
         resultFile (string): File to store the solutions of each generation
         initPopFile (string): File with the initial population
 
@@ -48,18 +48,18 @@ def kinetic_strain_optim(simulProblem, objFunc=None, levels=None, type = optimTy
         numGeneration, initPopulation, _ = load_population(initPopFile, decoder)
 
     # build optimization configuration problem
-    eaConfig = EAConfigurations()
+    evolutionary_algorithm_config = EvolutionaryAlgorithmConfigurations()
     if candidateSize:
-        eaConfig.MAX_CANDIDATE_SIZE = candidateSize;
+        evolutionary_algorithm_config.MAX_CANDIDATE_SIZE = candidateSize;
 
     optimProbConf = OptimProblemConfiguration(simulProblem, type=type, decoder=decoder, evaluationFunc=objFunc,
-                                              EAConfig=eaConfig)
+                                              evolutionary_algorithm_config=evolutionary_algorithm_config)
 
     # run optimization
     final_pop = run_optimization(optimProbConf, resultFile=resultFile, isMultiProc=isMultiProc,
                                  population=initPopulation)
 
-    best_solutions = findBestSolutions(final_pop, eaConfig)
+    best_solutions = findBestSolutions(final_pop, evolutionary_algorithm_config)
 
     # simplify solutions
     result = simplifySolutions(optimProbConf, best_solutions)
@@ -69,14 +69,14 @@ def kinetic_strain_optim(simulProblem, objFunc=None, levels=None, type = optimTy
     return result
 
 
-def findBestSolutions(population, eaConfig):
+def findBestSolutions(population, evolutionary_algorithm_config):
     """
     Function to get the best individuals of a populations according to their fitness value. The number of individuals
-    to return is given by  EAConfigurations.NUM_BEST_SOLUTIONS parameter.
+    to return is given by  EvolutionaryAlgorithmConfigurations.NUM_BEST_SOLUTIONS parameter.
 
     Args:
-        population (list): list of individuals returned by EA
-        eaConfig (EAConfigurations): EA configuration object
+        population (list): list of individuals returned by the evolutionary algorithm
+        evolutionary_algorithm_config (EvolutionaryAlgorithmConfigurations): configuration of the evolutionary algorithm
 
     Returns: list of best individuals, highest fitness first. Individuals with the same fitness value are
     kept only once (the first one found).
@@ -87,7 +87,7 @@ def findBestSolutions(population, eaConfig):
         bestPop.setdefault(ind.fitness, ind)
 
     best = sorted(bestPop.values(), key=lambda ind: ind.fitness, reverse=True)
-    return best[:eaConfig.NUM_BEST_SOLUTIONS]
+    return best[:evolutionary_algorithm_config.NUM_BEST_SOLUTIONS]
 
 
 def simplifySolutions(optimProbConf, population):
@@ -95,7 +95,7 @@ def simplifySolutions(optimProbConf, population):
     Simplify the solution by removing the modification that not affect the final fitness value.
     Args:
         optimProbConf (optimProblemConfiguration): The configuration problem.
-        population (list): List of individuals returned by EA algorithm.
+        population (list): List of individuals returned by the evolutionary algorithm.
 
     Returns: list of SimulationResults
         The function returns the best solutions found in strain optimization. The SimulationResults object has the
@@ -133,7 +133,7 @@ def print_results (fileName, population, optimConfig):
 
     file = open(fileName, 'a')
     file.write("population_size;candidate_max_size;crossover_rate; mutation_rate;new_candidates_rate; num_elites\n")
-    file.write(";".join(map(str,optimConfig.get_ea_configurations().get_default_config())))
+    file.write(";".join(map(str,optimConfig.get_evolutionary_algorithm_configurations().get_default_config())))
     file.write("\nGeneration;Fitness;Candidate;Reactions\n")
 
     # save all candidates of the population

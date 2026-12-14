@@ -1,12 +1,12 @@
 import os
 from reframed import load_cbmodel
 from optimModels.experimental.community.CModel import CModel
-from optimModels.experimental.community.ea_setup import change_config
+from optimModels.experimental.community.evolutionary_algorithm_setup import change_config
 
 
 def create_options(first = "random", new = "tourn", **kwargs):
     """
-    auxiliary function to create the options parameter for ea
+    auxiliary function to create the options parameter for the evolutionary algorithm
     :param str first: "random" or "headtstart"
     :param str new: "tourn", "keep", or "changeworst"
     :param kwargs: additional parameters
@@ -66,7 +66,7 @@ if __name__ == "__main__":
         )                                       # That way you can open any medium through constraints
 
     # Step 3
-    # Run the EA Optimization
+    # Run the evolutionary algorithm optimization
     # 3.1 Configure the optimization parameters
     change_config(  # Leave parameters as None to use defaults
         pop_size = None,  # changes the size of the populations of candidates
@@ -76,7 +76,7 @@ if __name__ == "__main__":
         )
 
     # 3.2 Configure the type of optimization
-    ea_optim_options = create_options(
+    evolutionary_algorithm_options = create_options(
         first = "random",
         new = "tourn"
         )
@@ -86,7 +86,7 @@ if __name__ == "__main__":
     # changeworst requires the additional argument quantity (int),
     # indicating the number of least performing organisms to be swapped out each gen
     # headstart and keep, require the additional argument sample (list)
-    # sample format depends on the quantity argument of the comm_model.ea() function
+    # sample format depends on the quantity argument of the comm_model.evolutionary_algorithm() function
     # if quantity = 0, sample is a list of 1s and 0s indicating the organisms present with 1s
     # example =  [1, 0, 1, 0, 0, 0, 0, 0, 0, 0]
     # elif quantity > 0, sample is a list of ints indicating the position of the organisms
@@ -108,7 +108,7 @@ if __name__ == "__main__":
     # organisms of each candidate every generation
 
     # 3.3 Run the Optimization
-    ea_optim_result = comm_model.ea(
+    evolutionary_algorithm_result = comm_model.evolutionary_algorithm(
         options = options_1,
         quantity = 3,
         obj_list = [],  # list of objective reactions str ids
@@ -117,7 +117,7 @@ if __name__ == "__main__":
         goal = None  # goal to stop algorithm before the max gens if desired value is reached
         )
 
-    print("Best Solution: ", ea_optim_result)
+    print("Best Solution: ", evolutionary_algorithm_result)
     print("Organisms present in solution:")
-    for indx in ea_optim_result.rep:
+    for indx in evolutionary_algorithm_result.rep:
         print("\t", model_list[indx])

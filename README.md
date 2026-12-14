@@ -125,7 +125,7 @@ An evolutionary algorithm searches for the set of modifications that maximizes a
 function. It runs on a `KineticSimulationProblem`.
 
 With the default settings (200 generations, population of 100) an optimization takes a long
-time; see `EAConfigurations` in `optimModels.optimization.evolutionary_computation`.
+time; see `EvolutionaryAlgorithmConfigurations` in `optimModels.optimization.evolutionary_computation`.
 
 ```python
 problem = KineticSimulationProblem(model, tSteps=[0, 1e9], timeout=None)

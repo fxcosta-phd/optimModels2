@@ -2,16 +2,17 @@ from random import Random
 from multiprocessing import cpu_count
 from inspyred import ec
 
+from optimModels._deprecation import renamed_attributes, warn_renamed
 from optimModels.optimization import evaluators, generators, replacers, variators, observers
 from optimModels.simulation.simul_problems import KineticSimulationProblem
 from optimModels.utils.constantes import optimType
 
-class EAConfigurations():
+class EvolutionaryAlgorithmConfigurations():
     """
-    Basic configurations to Evolutionary Algorithm.
+    Basic configurations of the evolutionary algorithm.
     """
     def __init__(self):
-       # Configuration of EA algorithm
+        # Configuration of the evolutionary algorithm
         self.MAX_GENERATIONS = 200
         self.POPULATION_SIZE = 100
         self.MAX_CANDIDATE_SIZE = 5
@@ -33,7 +34,8 @@ class OptimProblemConfiguration():
     """
     This class contains all information to perform a strain optimization
     """
-    def __init__(self, simulationProblem=None, type = None, decoder=None, evaluationFunc=None, EAConfig = None, scaleProblem=1):
+    def __init__(self, simulationProblem=None, type = None, decoder=None, evaluationFunc=None,
+                 evolutionary_algorithm_config=None, scaleProblem=1, *, EAConfig=None):
         """
         Create a OptimProblemConfiguration instance.
 
@@ -42,8 +44,15 @@ class OptimProblemConfiguration():
             type (str): Optimization type (constants.optimType).
             decoder (Decoder):  instance of Decoder responsible to convert a candidate to an OverrideSimulationProblem.
             evaluationFunc (EvaluationFunction): Function to calculate the fitness value of each candidate during the optimization process.
-            EAConfig (EAConfiguration): configuration of evolutionary algorithm
+            evolutionary_algorithm_config (EvolutionaryAlgorithmConfigurations): configuration of the evolutionary
+                algorithm (default: EvolutionaryAlgorithmConfigurations()).
+            EAConfig: deprecated name of evolutionary_algorithm_config.
         """
+        if EAConfig is not None:
+            warn_renamed("OptimProblemConfiguration(EAConfig=...)",
+                         "OptimProblemConfiguration(evolutionary_algorithm_config=...)")
+            if evolutionary_algorithm_config is None:
+                evolutionary_algorithm_config = EAConfig
         if simulationProblem is None or type is None or decoder is None or evaluationFunc is None:
             raise Exception("You must give all the arguments!")
         self.simulProblem = simulationProblem
@@ -52,10 +61,10 @@ class OptimProblemConfiguration():
         self.evaluationFunc = evaluationFunc
         self.scaleProblem =scaleProblem
 
-        if EAConfig:
-            self.EAConfig = EAConfig
+        if evolutionary_algorithm_config:
+            self.evolutionary_algorithm_config = evolutionary_algorithm_config
         else:
-            self.EAConfig = EAConfigurations()
+            self.evolutionary_algorithm_config = EvolutionaryAlgorithmConfigurations()
 
     def get_simulation_problem(self):
         return self.simulProblem
@@ -69,8 +78,20 @@ class OptimProblemConfiguration():
     def get_evaluation_function(self):
         return self.evaluationFunc
 
+    def get_evolutionary_algorithm_configurations(self):
+        return self.evolutionary_algorithm_config
+
     def get_ea_configurations(self):
-        return self.EAConfig
+        """Deprecated: use get_evolutionary_algorithm_configurations()."""
+        warn_renamed("OptimProblemConfiguration.get_ea_configurations()",
+                     "OptimProblemConfiguration.get_evolutionary_algorithm_configurations()")
+        return self.evolutionary_algorithm_config
+
+    @property
+    def EAConfig(self):
+        """Deprecated: use the evolutionary_algorithm_config attribute."""
+        warn_renamed("OptimProblemConfiguration.EAConfig", "OptimProblemConfiguration.evolutionary_algorithm_config")
+        return self.evolutionary_algorithm_config
 
     def __getstate__(self):
         state = self.__dict__.copy()
@@ -89,7 +110,7 @@ def run_optimization(optimProbConf, resultFile= None, isMultiProc=False, populat
     resultFile (str): The path file to store all the results obtained during the optimization (default results are not saved into a file)
     isMultiProc (bool): True, if the user wants parallelize the population evaluation. (default False)
     population (list): Candidates used to seed the initial population (default None: random initial population).
-        At most EAConfigurations.POPULATION_SIZE candidates are used.
+        At most EvolutionaryAlgorithmConfigurations.POPULATION_SIZE candidates are used.
 
     Returns
         list: the individuals of the last population.
@@ -129,7 +150,7 @@ def run_optimization(optimProbConf, resultFile= None, isMultiProc=False, populat
                           variators.single_mutation_intTupleRep]
 
 
-    config = optimProbConf.get_ea_configurations()
+    config = optimProbConf.get_evolutionary_algorithm_configurations()
     seeds = list(population)[:config.POPULATION_SIZE] if population else None
 	
 	
@@ -174,3 +195,9 @@ def run_optimization(optimProbConf, resultFile= None, isMultiProc=False, populat
                                  tournament_size=config.TOURNAMENT_SIZE
                                  )
     return final_pop
+
+
+# Names that spelled out "EA" keep working, with a DeprecationWarning.
+__getattr__ = renamed_attributes(__name__, __name__, {
+    "EAConfigurations": "EvolutionaryAlgorithmConfigurations",
+})

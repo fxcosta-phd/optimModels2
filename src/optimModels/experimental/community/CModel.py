@@ -1,5 +1,6 @@
-from optimModels.experimental.community import ea_knockout
-from optimModels.experimental.community.ea_setup import *
+from optimModels._deprecation import warn_renamed
+from optimModels.experimental.community import evolutionary_algorithm_knockout
+from optimModels.experimental.community.evolutionary_algorithm_setup import *
 from copy import deepcopy
 from reframed import load_cbmodel, FBA, Community, Environment
 
@@ -170,10 +171,10 @@ class CModel:
         res = self.fba(objective_list = objective_list, constraints = constraints)
         return res
 
-    def ea(self, options, quantity = 0, obj_list = None, cons = None, fitness = None, goal = None):
+    def evolutionary_algorithm(self, options, quantity = 0, obj_list = None, cons = None, fitness = None, goal = None):
         """
         optimization of the composition of the cmodel through evolutionary algorithms
-        :param options: options for the ea, see ea_knockout
+        :param options: options for the evolutionary algorithm, see evolutionary_algorithm_knockout
         :param quantity: number of organisms to choose, 0 to use any number
         :param obj_list: list of reaction ids to use as objective
         :param cons: dict of constraints to be considered
@@ -185,8 +186,14 @@ class CModel:
             obj_list = []
         if not cons:
             cons = {}
-        return ea_knockout.ea_run(options, cmodel = self, obj_list = obj_list, cons = cons,
-                                  quantity = quantity, fitness = fitness, goal = goal)
+        return evolutionary_algorithm_knockout.evolutionary_algorithm_run(
+            options, cmodel = self, obj_list = obj_list, cons = cons,
+            quantity = quantity, fitness = fitness, goal = goal)
+
+    def ea(self, *args, **kwargs):
+        """Deprecated: use evolutionary_algorithm()."""
+        warn_renamed("CModel.ea()", "CModel.evolutionary_algorithm()")
+        return self.evolutionary_algorithm(*args, **kwargs)
 
 
 class IModel:
@@ -254,5 +261,6 @@ if __name__ == "__main__":
 
     create_cm = CModel("testing", list_models)
     run_options = [("random", [1, 0, 1, 0, 0, 0, 0, 0, 0]), ("tourn", 1)]
-    ea_run = create_cm.ea(options = run_options, quantity = 3, obj_list = [], fitness = None, goal = None)
-    print(ea_run)
+    evolutionary_algorithm_result = create_cm.evolutionary_algorithm(
+        options = run_options, quantity = 3, obj_list = [], fitness = None, goal = None)
+    print(evolutionary_algorithm_result)

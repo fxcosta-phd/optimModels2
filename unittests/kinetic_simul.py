@@ -2,7 +2,7 @@
 
 Covers override problems, simulation results, the ODE solver adapters, the
 worker-process pool used for timeouts, utility helpers and constants, and the
-deprecated import paths kept for backwards compatibility.
+deprecated import paths and names kept for backwards compatibility.
 """
 import importlib
 import math
@@ -288,3 +288,82 @@ class TestDeprecatedImportPaths:
             warnings.simplefilter("error", DeprecationWarning)
             from optimModels.optimization.decoders import DecoderReacKnockouts  # noqa: F401
             from optimModels.simulation.simul_problems import KineticSimulationProblem as K  # noqa: F401
+
+
+# ---------------------------------------------------------------------------
+# Deprecated "EA" names (renamed to spell out "evolutionary algorithm")
+# ---------------------------------------------------------------------------
+class TestRenamedEvolutionaryAlgorithmNames:
+    @pytest.fixture
+    def configuration_args(self, model):
+        from optimModels.optimization.decoders import DecoderReacKnockouts
+        from optimModels.optimization.evaluation_functions import TargetFlux
+
+        problem = KineticSimulationProblem(model, tSteps=[0, 1e9], timeout=None)
+        return dict(simulationProblem=problem, type=optimType.REACTION_KO,
+                    decoder=DecoderReacKnockouts(["rmaxPTS"]), evaluationFunc=TargetFlux(["vPTS"]))
+
+    def test_old_configurations_class_name_warns_and_resolves(self):
+        from optimModels.optimization import evolutionary_computation
+
+        with pytest.warns(DeprecationWarning, match="renamed to .*EvolutionaryAlgorithmConfigurations"):
+            old = evolutionary_computation.EAConfigurations
+        assert old is evolutionary_computation.EvolutionaryAlgorithmConfigurations
+
+    def test_old_keyword_getter_and_attribute_warn(self, configuration_args):
+        from optimModels.optimization.evolutionary_computation import (EvolutionaryAlgorithmConfigurations,
+                                                                       OptimProblemConfiguration)
+
+        config = EvolutionaryAlgorithmConfigurations()
+        with pytest.warns(DeprecationWarning, match="evolutionary_algorithm_config=..."):
+            problem_config = OptimProblemConfiguration(**configuration_args, EAConfig=config)
+        assert problem_config.get_evolutionary_algorithm_configurations() is config
+        with pytest.warns(DeprecationWarning, match="get_evolutionary_algorithm_configurations"):
+            assert problem_config.get_ea_configurations() is config
+        with pytest.warns(DeprecationWarning, match="evolutionary_algorithm_config"):
+            assert problem_config.EAConfig is config
+
+    def test_new_names_do_not_warn(self, configuration_args):
+        from optimModels.optimization.evolutionary_computation import (EvolutionaryAlgorithmConfigurations,
+                                                                       OptimProblemConfiguration)
+
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", DeprecationWarning)
+            config = EvolutionaryAlgorithmConfigurations()
+            problem_config = OptimProblemConfiguration(**configuration_args, evolutionary_algorithm_config=config)
+            assert problem_config.get_evolutionary_algorithm_configurations() is config
+
+    @pytest.mark.filterwarnings("ignore:optimModels.experimental:UserWarning")  # expected ExperimentalWarning
+    @pytest.mark.parametrize("old_module, old_name, new_module, new_name", [
+        ("optimModels.experimental.community.evolutionary_algorithm_setup", "EAConfig",
+         "optimModels.experimental.community.evolutionary_algorithm_setup", "EvolutionaryAlgorithmConfig"),
+        ("optimModels.experimental.community.evolutionary_algorithm_knockout", "ea_run",
+         "optimModels.experimental.community.evolutionary_algorithm_knockout", "evolutionary_algorithm_run"),
+    ])
+    def test_old_community_names_warn_and_resolve(self, old_module, old_name, new_module, new_name):
+        pytest.importorskip("reframed")
+        module = importlib.import_module(old_module)
+        with pytest.warns(DeprecationWarning, match=f"renamed to '{new_module}.{new_name}'"):
+            old = getattr(module, old_name)
+        assert old is getattr(importlib.import_module(new_module), new_name)
+
+    @pytest.mark.filterwarnings("ignore:optimModels.experimental:UserWarning")  # expected ExperimentalWarning
+    @pytest.mark.filterwarnings("ignore::DeprecationWarning")  # importing optimModels.comm_optim warns
+    @pytest.mark.parametrize("old_module", ["optimModels.comm_optim.ea_setup", "optimModels.comm_optim.ea_knockout",
+                                            "optimModels.experimental.community.ea_setup",
+                                            "optimModels.experimental.community.ea_knockout"])
+    def test_old_community_module_names_are_gone(self, old_module):
+        with pytest.raises(ModuleNotFoundError):
+            importlib.import_module(old_module)
+
+    @pytest.mark.filterwarnings("ignore:optimModels.experimental:UserWarning")  # expected ExperimentalWarning
+    def test_old_cmodel_method_name_warns(self):
+        pytest.importorskip("reframed")
+        from types import SimpleNamespace
+
+        from optimModels.experimental.community.CModel import CModel
+
+        stub = SimpleNamespace(evolutionary_algorithm=lambda *args, **kwargs: (args, kwargs))
+        with pytest.warns(DeprecationWarning, match=r"CModel.evolutionary_algorithm\(\)"):
+            result = CModel.ea(stub, ["options"], quantity=3)
+        assert result == ((["options"],), {"quantity": 3})

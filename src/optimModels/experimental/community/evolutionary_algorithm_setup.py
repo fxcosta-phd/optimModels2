@@ -2,9 +2,9 @@ from copy import deepcopy
 from random import randint, uniform, choice
 
 
-class EAConfig:
+class EvolutionaryAlgorithmConfig:
     """
-    This class sets up the parameters for EA
+    This class sets up the parameters of the evolutionary algorithm
     """
     def __init__(self,
                  mut = 0.30,
@@ -24,8 +24,8 @@ class EAConfig:
             representation can take, for int or real representations only
         :param rep: int, defines the type of representation, 0 for binary, 1 for integer
             and anything else for real
-        :param pop_size: int, defines the size of a population in the EA algorithm
-        :param max_gen: int, defines the max number of generations in the EA
+        :param pop_size: int, defines the size of a population in the evolutionary algorithm
+        :param max_gen: int, defines the max number of generations in the evolutionary algorithm
         """
         self.mutation_rate = mut
         self.crossover_rate = cross
@@ -99,7 +99,7 @@ class Candidate:
         self.score = config.scoredic[str(self.rep)]
 
 
-config = EAConfig()
+config = EvolutionaryAlgorithmConfig()
 
 
 def change_config(
@@ -112,9 +112,9 @@ def change_config(
         cross = None
         ):
     """
-    used to change the values of the EA parameters
-    :param pop_size: int, defines the size of a population in the EA algorithm
-    :param max_gen: int, defines the max number of generations in the EA
+    used to change the values of the evolutionary algorithm parameters
+    :param pop_size: int, defines the size of a population in the evolutionary algorithm
+    :param max_gen: int, defines the max number of generations in the evolutionary algorithm
     :param cand: int, size of the candidate representation
     :param rep: int, defines the type of representation, 0 for binary, 1 for integer
             and anything else for real
@@ -142,7 +142,7 @@ def change_config(
 
 def reset_config():
     """
-    resets (empties) the dictionary parameters of the EAConfig object
+    resets (empties) the dictionary parameters of the EvolutionaryAlgorithmConfig object
     :return: nothing
     """
     config.scoredic = {}
@@ -533,8 +533,8 @@ def maybe_mutate(cand, pos = None):
 def sample_size_check(option_list, quantity):
     """
     raises errors if the size of the sample is incoherent with the chosen options
-    :param option_list: option list parameter used in ea_run
-    :param quantity: quantity parameter used in ea_run
+    :param option_list: option list parameter used in evolutionary_algorithm_run
+    :param quantity: quantity parameter used in evolutionary_algorithm_run
     :return: nothing, raises errors when detected
     """
     if (option_list[0][0] == "headstart") or (option_list[0][0] == 1):
@@ -616,3 +616,9 @@ def get_fit_reac_values(cmodel, val, fit_reacs, indexes):
 
 if __name__ == '__main__':
     print(binary_representation())
+
+
+# Names that spelled out "EA" keep working, with a DeprecationWarning.
+from optimModels._deprecation import renamed_attributes as _renamed_attributes  # noqa: E402
+
+__getattr__ = _renamed_attributes(__name__, __name__, {"EAConfig": "EvolutionaryAlgorithmConfig"})

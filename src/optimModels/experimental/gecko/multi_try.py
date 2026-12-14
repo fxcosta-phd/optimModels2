@@ -13,7 +13,7 @@ from optimModels.utils.utils import MyPool
 
 from geckopy import GeckoModel
 from optimModels.experimental.gecko.simulation import GeckoSimulationProblem
-from optimModels.optimization.evolutionary_computation import OptimProblemConfiguration, EAConfigurations
+from optimModels.optimization.evolutionary_computation import OptimProblemConfiguration, EvolutionaryAlgorithmConfigurations
 from optimModels.utils.constantes import optimType
 from optimModels.experimental.gecko.decoders import DecoderProtKnockouts
 from optimModels.utils.configurations import GeckoConfigurations
@@ -138,9 +138,9 @@ ids = [x for x in simulProblem.model.proteins if x not in simulProblem.objective
 decoder = DecoderProtKnockouts(ids)
 evalFunc = build_evaluation_function("targetFlux", ["r_2056"])
 
-eaConfig = EAConfigurations()
+evolutionary_algorithm_config = EvolutionaryAlgorithmConfigurations()
 optimProbConf = OptimProblemConfiguration(simulProblem, type=optimType.PROTEIN_KO,
-                                          decoder=decoder, evaluationFunc=evalFunc, EAConfig=eaConfig,
+                                          decoder=decoder, evaluationFunc=evalFunc, evolutionary_algorithm_config=evolutionary_algorithm_config,
                                           scaleProblem=GeckoConfigurations.SCALE_CONSTANT)
 
 candidates = [{321, 51}, {65, 130, 259, 146, 660, 91}, {488, 266, 235, 558, 119, 220}, {81, 431}, {160, 425, 162, 606},

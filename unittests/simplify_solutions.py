@@ -12,7 +12,7 @@ from inspyred.ec import Individual
 from optimModels.model.kineticModel import load_kinetic_model
 from optimModels.optimization.decoders import DecoderReacKnockouts, DecoderReacUnderOverExpression
 from optimModels.optimization.evaluation_functions import build_evaluation_function
-from optimModels.optimization.evolutionary_computation import EAConfigurations, OptimProblemConfiguration
+from optimModels.optimization.evolutionary_computation import EvolutionaryAlgorithmConfigurations, OptimProblemConfiguration
 from optimModels.optimization.run import findBestSolutions, print_results, simplifySolutions
 from optimModels.simulation.simul_problems import KineticSimulationProblem
 from optimModels.utils.constantes import optimType, solverStatus
@@ -45,8 +45,8 @@ def _individual(candidate, fitness):
     return ind
 
 
-def _ea_config(num_best=2):
-    config = EAConfigurations()
+def _evolutionary_algorithm_config(num_best=2):
+    config = EvolutionaryAlgorithmConfigurations()
     config.NUM_BEST_SOLUTIONS = num_best
     return config
 
@@ -92,21 +92,21 @@ class TestSimulateNamedSolutions:
 class TestFindBestSolutions:
     def test_keeps_best_of_increasing_fitness(self):
         population = [_individual({i}, float(i)) for i in (1, 2, 3)]
-        best = findBestSolutions(population, _ea_config(num_best=2))
+        best = findBestSolutions(population, _evolutionary_algorithm_config(num_best=2))
         assert sorted(ind.fitness for ind in best) == [2.0, 3.0]
 
     def test_individuals_with_equal_fitness_are_kept_once(self):
         population = [_individual({1}, 1.0), _individual({2}, 1.0)]
-        assert len(findBestSolutions(population, _ea_config(num_best=2))) == 1
+        assert len(findBestSolutions(population, _evolutionary_algorithm_config(num_best=2))) == 1
 
     def test_keeps_best_regardless_of_order(self):
         population = [_individual({i}, f) for i, f in enumerate([1.0, 5.0, 3.0, 2.0])]
-        best = findBestSolutions(population, _ea_config(num_best=2))
+        best = findBestSolutions(population, _evolutionary_algorithm_config(num_best=2))
         assert [ind.fitness for ind in best] == [5.0, 3.0]
 
     def test_fewer_individuals_than_requested(self):
         population = [_individual({0}, 2.0)]
-        assert len(findBestSolutions(population, _ea_config(num_best=3))) == 1
+        assert len(findBestSolutions(population, _evolutionary_algorithm_config(num_best=3))) == 1
 
 
 # ---------------------------------------------------------------------------

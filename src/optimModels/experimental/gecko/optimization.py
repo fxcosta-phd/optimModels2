@@ -1,7 +1,7 @@
 """EXPERIMENTAL, untested: strain optimization of enzyme-constrained GECKO models."""
 from optimModels.experimental.gecko.decoders import DecoderProtKnockouts, DecoderProtUnderOverExpression
 from optimModels.optimization.evolutionary_computation import (
-    EAConfigurations,
+    EvolutionaryAlgorithmConfigurations,
     OptimProblemConfiguration,
     run_optimization,
 )
@@ -17,12 +17,12 @@ def gecko_strain_optim(simulProblem, evaluationFunc, levels, type=optimType.PROT
     Function to run the optimization process.
     Args:
         simulProblem (GeckoSimulationProblem): Simulation problem
-        evaluationFunc: evaluation function used in EA to calculate the fitness value of each candidate
+        evaluationFunc: evaluation function used by the evolutionary algorithm to calculate the fitness value of each candidate
         levels (list): List for under/expression of proteins (the levels should be set when type is  PROTEIN_UO
         type: type of optimization ( by default Protein knockouts)
         criticalProteins (list): list of proteins that should not be considered in the optimization
         isMultiProc (bool): use multiprocessing
-        candidateSize (int):  (by default use the size defined in EAConfigurations.MAX_CANDIDATE_SIZE)
+        candidateSize (int):  (by default use the size defined in EvolutionaryAlgorithmConfigurations.MAX_CANDIDATE_SIZE)
         resultFile (string): File to store the solutions of each generation
         initPopFile (string): File with the initial population
 
@@ -43,18 +43,18 @@ def gecko_strain_optim(simulProblem, evaluationFunc, levels, type=optimType.PROT
         numGeneration, initPopulation = load_population(initPopFile, decoder)
 
     # build optimization configuration problem
-    eaConfig = EAConfigurations()
+    evolutionary_algorithm_config = EvolutionaryAlgorithmConfigurations()
     if candidateSize:
-        eaConfig.MAX_CANDIDATE_SIZE = candidateSize;
+        evolutionary_algorithm_config.MAX_CANDIDATE_SIZE = candidateSize;
 
     optimProbConf = OptimProblemConfiguration(simulProblem, type=type, decoder=decoder, evaluationFunc=evaluationFunc,
-                                              EAConfig=eaConfig, scaleProblem=GeckoConfigurations.SCALE_CONSTANT)
+                                              evolutionary_algorithm_config=evolutionary_algorithm_config, scaleProblem=GeckoConfigurations.SCALE_CONSTANT)
 
     # run optimization
     final_pop = run_optimization(optimProbConf, resultFile=resultFile, isMultiProc=isMultiProc,
                                  population=initPopulation)
 
-    best_solutions = findBestSolutions(final_pop, eaConfig)
+    best_solutions = findBestSolutions(final_pop, evolutionary_algorithm_config)
 
     # simplify solutions
     result = simplifySolutions(optimProbConf, best_solutions)

@@ -22,9 +22,13 @@ geckopy to import.
 
 ## Do I need to change anything?
 
-Not immediately. The old import paths still work, but each one now raises a
-`DeprecationWarning`. **The old paths will be removed in a future release**, so update
-your imports when you can.
+Not immediately, with one exception. The old import paths still work, but each one now
+raises a `DeprecationWarning`. **The old paths will be removed in a future release**, so
+update your imports when you can.
+
+The exception: `optimModels.comm_optim.ea_setup` and `optimModels.comm_optim.ea_knockout`
+were removed (their modules were renamed, see below), so importing them raises
+`ModuleNotFoundError`. Update those imports now.
 
 To find every place your code uses an old path, run it with deprecation warnings
 turned into errors:
@@ -59,8 +63,8 @@ Replace each old import with the new one from this table:
 | `from optimModels.utils.utils import fix_exchange_reactions_model` | `from optimModels.experimental.stoic.utils import fix_exchange_reactions_model` |
 | `from optimModels.utils.multi_try import ...` | `from optimModels.experimental.gecko.multi_try import ...` |
 | `from optimModels.comm_optim.CModel import CModel` | `from optimModels.experimental.community.CModel import CModel` |
-| `from optimModels.comm_optim.ea_setup import ...` | `from optimModels.experimental.community.ea_setup import ...` |
-| `from optimModels.comm_optim.ea_knockout import ...` | `from optimModels.experimental.community.ea_knockout import ...` |
+| `from optimModels.comm_optim.ea_setup import ...` (removed) | `from optimModels.experimental.community.evolutionary_algorithm_setup import ...` |
+| `from optimModels.comm_optim.ea_knockout import ...` (removed) | `from optimModels.experimental.community.evolutionary_algorithm_knockout import ...` |
 
 If one import line mixes a kinetic name with a moved one, split it. For example:
 
@@ -86,6 +90,32 @@ follow the warnings one by one.
 - **Example scripts.** The former scripts `unittests/cbm_*.py`, `gecko_*.py`, `stoic_*.py`,
   `comm_optim.py`, `framed_cobrapy.py` and `presentation.py` are now in
   `examples/experimental/` and already use the new paths. They are usage examples, not tests.
+
+## Renamed: "EA" is now spelled "evolutionary algorithm"
+
+Names that used the abbreviation "EA" were renamed. The old names still work but raise a
+`DeprecationWarning` that names the replacement.
+
+| Old name | New name |
+|---|---|
+| `optimModels.optimization.evolutionary_computation.EAConfigurations` | `EvolutionaryAlgorithmConfigurations` (same module) |
+| `OptimProblemConfiguration(..., EAConfig=config)` | `OptimProblemConfiguration(..., evolutionary_algorithm_config=config)` |
+| `OptimProblemConfiguration.get_ea_configurations()` | `OptimProblemConfiguration.get_evolutionary_algorithm_configurations()` |
+| `OptimProblemConfiguration.EAConfig` (attribute) | `OptimProblemConfiguration.evolutionary_algorithm_config` |
+| module `optimModels.comm_optim.ea_setup` (removed, no warning) | `optimModels.experimental.community.evolutionary_algorithm_setup` |
+| module `optimModels.comm_optim.ea_knockout` (removed, no warning) | `optimModels.experimental.community.evolutionary_algorithm_knockout` |
+| `evolutionary_algorithm_setup.EAConfig` (community) | `evolutionary_algorithm_setup.EvolutionaryAlgorithmConfig` |
+| `evolutionary_algorithm_knockout.ea_run` (community) | `evolutionary_algorithm_knockout.evolutionary_algorithm_run` |
+| `CModel.ea(...)` | `CModel.evolutionary_algorithm(...)` |
+
+Things the deprecation warnings cannot cover:
+
+- **Replacing the configuration class.** Code that shortens `kinetic_strain_optim` runs by
+  assigning a smaller class to `optimModels.optimization.run.EAConfigurations` now has no
+  effect, and the optimization silently runs with the full defaults. Assign to
+  `optimModels.optimization.run.EvolutionaryAlgorithmConfigurations` instead.
+- **Keyword arguments of helpers.** `findBestSolutions(population, eaConfig)` now calls its
+  second parameter `evolutionary_algorithm_config`. Positional calls are unaffected.
 
 ## Known issues in the experimental code
 

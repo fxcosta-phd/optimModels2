@@ -30,7 +30,7 @@ from optimModels.optimization.evaluation_functions import (
     build_evaluation_function,
 )
 from optimModels.optimization.evolutionary_computation import (
-    EAConfigurations,
+    EvolutionaryAlgorithmConfigurations,
     OptimProblemConfiguration,
     run_optimization,
 )
@@ -79,8 +79,8 @@ class FakeEC:
         self.evaluator = evaluator
 
 
-def small_ea_config(generations=2, population=6, candidate_size=2):
-    config = EAConfigurations()
+def small_evolutionary_algorithm_config(generations=2, population=6, candidate_size=2):
+    config = EvolutionaryAlgorithmConfigurations()
     config.MAX_GENERATIONS = generations
     config.POPULATION_SIZE = population
     config.POPULATION_SELECTED_SIZE = population - 2
@@ -532,7 +532,7 @@ class TestReplacers:
 class TestObservers:
     def _config(self):
         return OptimProblemConfiguration(object(), type=optimType.REACTION_KO, decoder=DecoderReacKnockouts(IDS),
-                                         evaluationFunc=TargetFlux(["r"]), EAConfig=small_ea_config())
+                                         evaluationFunc=TargetFlux(["r"]), evolutionary_algorithm_config=small_evolutionary_algorithm_config())
 
     def test_save_all_results_writes_each_generation(self, tmp_path, capsys):
         path = tmp_path / "results.csv"
@@ -621,25 +621,25 @@ class TestEvaluator:
 # Configuration objects
 # ---------------------------------------------------------------------------
 class TestConfigurations:
-    def test_ea_defaults(self):
-        config = EAConfigurations()
+    def test_evolutionary_algorithm_defaults(self):
+        config = EvolutionaryAlgorithmConfigurations()
         assert config.get_default_config() == [100, 5, 0.9, 0.1, 0.1, 1]
         assert config.NUM_BEST_SOLUTIONS == 2
 
     def test_problem_configuration_getters(self, problem):
-        decoder, function, ea_config = DecoderReacKnockouts(IDS), TargetFlux(["r"]), small_ea_config()
+        decoder, function, evolutionary_algorithm_config = DecoderReacKnockouts(IDS), TargetFlux(["r"]), small_evolutionary_algorithm_config()
         config = OptimProblemConfiguration(problem, type=optimType.REACTION_KO, decoder=decoder,
-                                           evaluationFunc=function, EAConfig=ea_config)
+                                           evaluationFunc=function, evolutionary_algorithm_config=evolutionary_algorithm_config)
         assert config.get_simulation_problem() is problem
         assert config.get_decoder() is decoder
         assert config.get_evaluation_function() is function
-        assert config.get_ea_configurations() is ea_config
+        assert config.get_evolutionary_algorithm_configurations() is evolutionary_algorithm_config
         assert config.get_number_reactions() == 48
 
-    def test_problem_configuration_defaults_ea_config(self, problem):
+    def test_problem_configuration_defaults_evolutionary_algorithm_config(self, problem):
         config = OptimProblemConfiguration(problem, type=optimType.REACTION_KO, decoder=DecoderReacKnockouts(IDS),
                                            evaluationFunc=TargetFlux(["r"]))
-        assert isinstance(config.get_ea_configurations(), EAConfigurations)
+        assert isinstance(config.get_evolutionary_algorithm_configurations(), EvolutionaryAlgorithmConfigurations)
 
     def test_problem_configuration_requires_all_arguments(self, problem):
         with pytest.raises(Exception, match="all the arguments"):
@@ -651,11 +651,11 @@ class TestConfigurations:
 # ---------------------------------------------------------------------------
 class TestRunOptimization:
     def test_knockout_optimization(self, problem, vmax_ids, capsys):
-        config = small_ea_config()
+        config = small_evolutionary_algorithm_config()
         conf = OptimProblemConfiguration(problem, type=optimType.REACTION_KO,
                                          decoder=DecoderReacKnockouts(vmax_ids),
                                          evaluationFunc=build_evaluation_function("targetFlux", ["vsersynth"]),
-                                         EAConfig=config)
+                                         evolutionary_algorithm_config=config)
         population = run_optimization(conf)
         assert len(population) == config.POPULATION_SIZE
         for ind in population:
@@ -664,11 +664,11 @@ class TestRunOptimization:
         assert max(ind.fitness for ind in population) > 0
 
     def test_under_over_expression_optimization(self, problem, vmax_ids, capsys):
-        config = small_ea_config()
+        config = small_evolutionary_algorithm_config()
         conf = OptimProblemConfiguration(problem, type=optimType.REACTION_UO,
                                          decoder=DecoderReacUnderOverExpression(vmax_ids, LEVELS),
                                          evaluationFunc=build_evaluation_function("targetFlux", ["vsersynth"]),
-                                         EAConfig=config)
+                                         evolutionary_algorithm_config=config)
         population = run_optimization(conf)
         assert len(population) == config.POPULATION_SIZE
         for ind in population:
@@ -679,7 +679,7 @@ class TestRunOptimization:
         conf = OptimProblemConfiguration(problem, type=optimType.REACTION_KO,
                                          decoder=DecoderReacKnockouts(vmax_ids),
                                          evaluationFunc=build_evaluation_function("targetFlux", ["vsersynth"]),
-                                         EAConfig=small_ea_config(generations=2))
+                                         evolutionary_algorithm_config=small_evolutionary_algorithm_config(generations=2))
         run_optimization(conf, resultFile=str(path))
         lines = path.read_text().splitlines()
         assert any(line.startswith("2;") for line in lines)  # last generation recorded
@@ -688,7 +688,7 @@ class TestRunOptimization:
         conf = OptimProblemConfiguration(problem, type=optimType.REACTION_KO,
                                          decoder=DecoderReacKnockouts(vmax_ids),
                                          evaluationFunc=build_evaluation_function("targetFlux", ["vsersynth"]),
-                                         EAConfig=small_ea_config(generations=0))
+                                         evolutionary_algorithm_config=small_evolutionary_algorithm_config(generations=0))
         seed = {len(vmax_ids) - 1}
         population = run_optimization(conf, population=[seed])
         assert any(set(ind.candidate) == seed for ind in population)
@@ -696,9 +696,9 @@ class TestRunOptimization:
 
 class TestKineticStrainOptim:
     @pytest.fixture(autouse=True)
-    def _small_ea(self, monkeypatch):
-        # keep runs short once the function works: kinetic_strain_optim builds its own EAConfigurations
-        monkeypatch.setattr(run_module, "EAConfigurations", lambda: small_ea_config())
+    def _small_evolutionary_algorithm(self, monkeypatch):
+        # keep runs short once the function works: kinetic_strain_optim builds its own EvolutionaryAlgorithmConfigurations
+        monkeypatch.setattr(run_module, "EvolutionaryAlgorithmConfigurations", lambda: small_evolutionary_algorithm_config())
 
     def test_under_over_expression_requires_levels(self, problem):
         with pytest.raises(Exception, match="levels"):

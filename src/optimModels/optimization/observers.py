@@ -48,7 +48,7 @@ def save_all_results(population, num_generations, num_evaluations, args):
     Notes:
         Optional keyword arguments in args:
         - *results_file* -- the file path of the result file
-        - *configuration* -- the configuration of the EA algorithm
+        - *configuration* -- the configuration of the evolutionary algorithm
 
     """
     print ("save results of generation:" + str(num_generations))
@@ -61,7 +61,7 @@ def save_all_results(population, num_generations, num_evaluations, args):
     # save the optimization configuration
     if num_generations == 0:
         file.write("population_size;candidate_max_size;crossover_rate; mutation_rate;new_candidates_rate; num_elites\n")
-        file.write(";".join(map(str,config.get_ea_configurations().get_default_config())))
+        file.write(";".join(map(str,config.get_evolutionary_algorithm_configurations().get_default_config())))
         file.write("\nGeneration;Fitness;Candidate;Reactions\n")
 
     # save all candidates of the population
