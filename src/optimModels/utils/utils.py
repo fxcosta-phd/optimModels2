@@ -19,16 +19,15 @@ class MyTree:
 
 def get_order_nodes(tree):
     """
-    Returns the order of nodes
+    Returns the names of the leaf nodes, from left to right
 
     Parameters
     -----------
         tree : instance of MyTree
 
     """
-    if tree.children is None:
-
-        return [tree.name];
+    if not tree.children:
+        return [tree.name]
     else:
         res = []
         for child in tree.children:

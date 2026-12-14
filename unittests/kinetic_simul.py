@@ -203,11 +203,14 @@ class TestUtils:
         root.add_child(MyTree("other"))
         assert [c.name for c in root.children] == ["leaf", "other"]
 
-    @pytest.mark.xfail(strict=True, reason="BUG: get_order_nodes treats only children=None as a leaf, but MyTree "
-                                           "always sets children to a list, so leaf names are never returned")
     def test_get_order_nodes(self):
         root = MyTree("root", children=[MyTree("a"), MyTree("b")])
         assert get_order_nodes(root) == ["a", "b"]
+
+    def test_get_order_nodes_nested(self):
+        root = MyTree("root", children=[MyTree("x", children=[MyTree("a"), MyTree("b")]), MyTree("c")])
+        assert get_order_nodes(root) == ["a", "b", "c"]
+        assert get_order_nodes(MyTree("single")) == ["single"]
 
 
 class TestConstants:
