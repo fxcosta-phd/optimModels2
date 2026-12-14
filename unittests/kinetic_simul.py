@@ -47,16 +47,34 @@ class TestOverrideKineticSimulProblem:
         override.set_factors(OrderedDict([("p", 1)]))
         assert override.factors == OrderedDict([("p", 1)])
 
-    @pytest.mark.xfail(strict=True, reason="BUG: mutable default argument factors={} is shared between instances")
     def test_default_factors_are_not_shared(self):
         OverrideKineticSimulProblem().factors["p"] = 0
         assert OverrideKineticSimulProblem().factors == {}
 
-    @pytest.mark.xfail(strict=True, reason="BUG: OverrideKineticSimulProblem does not implement "
-                                           "simplify_modifications, so simplifySolutions never simplifies "
-                                           "kinetic solutions")
-    def test_implements_simplify_modifications(self):
-        assert "simplify_modifications" in OverrideKineticSimulProblem.__dict__
+    class _FactorsProblem:
+        """Simulation problem whose result is a copy of the factors applied."""
+        def simulate(self, override):
+            return dict(override.get_modifications())
+
+    class _NeedsA:
+        """Fitness 1.0 while factor 'a' is applied, 0.0 otherwise."""
+        def get_fitness(self, result, candidate):
+            assert candidate == result
+            return 1.0 if "a" in result else 0.0
+
+    def test_simplify_modifications_removes_neutral_factors(self):
+        override = OverrideKineticSimulProblem(OrderedDict([("a", 0), ("b", 2), ("c", 0.5)]))
+        override.simplify_modifications(self._FactorsProblem(), self._NeedsA(), 1.0)
+        assert override.get_modifications() == OrderedDict([("a", 0)])
+
+    def test_simplify_modifications_keeps_factors_when_simulation_fails(self):
+        class Failing:
+            def simulate(self, override):
+                raise RuntimeError("solver failed")
+
+        override = OverrideKineticSimulProblem({"a": 0, "b": 2})
+        override.simplify_modifications(Failing(), self._NeedsA(), 1.0)
+        assert override.get_modifications() == {"a": 0, "b": 2}
 
 
 # ---------------------------------------------------------------------------

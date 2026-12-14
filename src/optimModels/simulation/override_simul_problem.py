@@ -23,11 +23,34 @@ class OverrideKineticSimulProblem(OverrideSimulationProblem):
         (KO simulation: factor = 0, under expression: factor > 0 and <1, over expression factor >1)
 
     """
-    def __init__(self, factors = {}):
-        self.factors = factors
+    def __init__(self, factors = None):
+        self.factors = factors if factors is not None else {}
 
     def get_modifications(self):
         return self.factors
+
+    def simplify_modifications(self, simulationProblem, objFunction, fitness):
+        """
+        Simplify the factors to be applied in the simulation. Factors whose removal does not change the fitness value
+        are removed, one at a time.
+
+        Args:
+            simulationProblem (KineticSimulationProblem): simulation problem instance
+            objFunction (EvaluationFunction): function to calculate the fitness. It receives the remaining factors
+                as the candidate.
+            fitness (float): reference fitness
+
+        """
+        factorsOrig = self.factors.copy()
+        for k in factorsOrig.keys():
+            del self.factors[k]
+            try:
+                res = simulationProblem.simulate(self)
+                newFitness = objFunction.get_fitness(res, self.factors)
+            except Exception:
+                newFitness = -1.0
+            if round(fitness, 12) != round(newFitness, 12):
+                self.factors[k] = factorsOrig[k]
 
     def set_factors(self, values):
         if not isinstance(values, OrderedDict):
