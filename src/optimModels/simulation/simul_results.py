@@ -8,7 +8,7 @@ class SimulationResult():
     def __init__(self, modelId, solverStatus, ssFluxesDistrib,
                  overrideSimulProblem=None):
         """
-        Create a Simulationresult instance.
+        Create a SimulationResult instance.
 
         Args:
             modelId (str): Identification of metabolic model
@@ -58,7 +58,7 @@ class StoicSimulationResult(SimulationResult):
             print("     " + k + " = " + str(v))
 
         if self.overrideSimulProblem:
-            print("mofifications:")
+            print("modifications:")
             for k, v in self.overrideSimulProblem.get_modifications().items():
                 print("     " + k + " = " + str(v))
         print("------------------------")
@@ -99,7 +99,7 @@ class GeckoSimulationResult(SimulationResult):
             print("     " + k + " = " + str(v))
 
         if self.overrideSimulProblem:
-            print("mofifications:")
+            print("modifications:")
             for k,v in self.overrideSimulProblem.get_modifications().items():
                 print("     " + k + " = " + str(v))
         print("------------------------")

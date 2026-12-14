@@ -258,7 +258,7 @@ class BP_MinModifications (EvaluationFunction):
 
     @staticmethod
     def get_name():
-        return "Biomass-Product with minimun of modifications"
+        return "Biomass-Product with minimum of modifications"
 
     @staticmethod
     def get_parameters_ids():
@@ -528,7 +528,7 @@ def build_evaluation_function(id, *args):
     Function to return an evaluation function instance.
 
     Args:
-        id (str): Name of the objective function. The implemented objective functions should be registed in constants.objFunctions class
+        id (str): Name of the objective function. The implemented objective functions should be registered in constants.objFunctions class
         *args (list of str): The number of arguments depends of the objective function chosen by user.
     Returns:
         EvaluationFunction: return an evaluation function instance.

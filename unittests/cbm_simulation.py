@@ -10,7 +10,7 @@ from optimModels.utils.utils import fix_exchange_reactions_model
 ##################################################################################
 
 # Simulation:
-# model: comunity model
+# model: community model
 # objective: Maximize succinate production with a biomass >0.55
 def medium_test():
     SBML_FILE = "../../../examples/models/EC_SC_model.xml"
@@ -54,7 +54,7 @@ def medium_test():
 # Simulation:
 # model: Ec_iAF1260
 # objective: Maximize succinate production with a biomass >0.55
-def cbm_simualtion_iAF():
+def cbm_simulation_iAF():
     SBML_FILE = "../../../examples/models/Ec_iAF1260.xml"
     model = load_cbmodel(SBML_FILE, flavor="cobra")
     constraints = {'R_Ec_biomass_iAF1260_core_59p81M': (0.55, 9999)}
@@ -72,7 +72,7 @@ def cbm_simualtion_iAF():
 # Simulation:
 # model: iMM904
 # objective: Ethanol production with medium definition (other uptake reactions are defined in the model) and limit of biomass production
-def cbm_simualtion():
+def cbm_simulation():
     SBML_FILE = "../../../examples/models/iMM904.xml"
     model = load_cbmodel(SBML_FILE, flavor="fbc2")
 

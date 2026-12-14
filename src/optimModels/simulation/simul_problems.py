@@ -26,7 +26,7 @@ class SimulationProblem:
 
     def __init__(self, model, solverId, method):
         """
-        Create a instance of a basic simulation problem.
+        Create an instance of a basic simulation problem.
         Args:
             model (Model): model instance ( CBModel, KineticModel or GeckoModel).
             solverId (str): solver used in the simulation.
@@ -56,7 +56,7 @@ class GeckoSimulationProblem(SimulationProblem):
 
     def __init__(self, model, objective=None, constraints=None, solverId=StoicConfigurations.SOLVER):
         """
-        Create a instance of GeckoSimulProblem.
+        Create an instance of GeckoSimulProblem.
 
         Args:
             model (GeckoModel): Metabolic model
@@ -65,7 +65,7 @@ class GeckoSimulationProblem(SimulationProblem):
             solverId (str): Solver id ("cplex", "glpk", "gurobi")
         """
         if objective:
-            model.objective = next(iter(objective.keys())) # only the first reac id will be set as objective function with coeficient 1
+            model.objective = next(iter(objective.keys())) # only the first reac id will be set as objective function with coefficient 1
             self.objective = objective
         else:
             (reac, coef)  = next(iter(linear_reaction_coefficients(model).items()))
@@ -143,7 +143,7 @@ class GeckoSimulationProblem(SimulationProblem):
 
     def simulate(self, overrideSimulProblem=None):
         """
-        This method preforms the phenotype simulation of the GeckoModel with the modifications present in the overrideSimulProblem.
+        This method performs the phenotype simulation of the GeckoModel with the modifications present in the overrideSimulProblem.
         Args:
             overrideProblem (overrideStoicSimulProblem): override simulation Problem
 
@@ -203,7 +203,7 @@ class StoicSimulationProblem(SimulationProblem):
         self.withCobraPy= withCobraPy
         if self.withCobraPy:
             if objective:
-                model.objective = next(iter(objective.keys())) # only the first reac id will be set as objective function with coeficient 1
+                model.objective = next(iter(objective.keys())) # only the first reac id will be set as objective function with coefficient 1
             # set the objective reaction in simulation problem obj
             (reac, coef)  = next(iter(linear_reaction_coefficients(model).items()))
             self.objective = {reac.id:coef}
@@ -284,7 +284,7 @@ class StoicSimulationProblem(SimulationProblem):
             constraints = {d: (StoicConfigurations.DEFAULT_LB, StoicConfigurations.DEFAULT_UB) for d in drains}
         solution = FBA(self.model, objective=self.objective, minimize=self.minimize, constraints=constraints)
 
-        # #which objetive reactions has flux whem drains are all open
+        # #which objective reactions has flux when drains are all open
         hasFlux = []
         for rId in self.objective.keys():
             if solution.values[rId] > 0:
@@ -303,7 +303,7 @@ class StoicSimulationProblem(SimulationProblem):
 
     def simulate(self, overrideSimulProblem=None):
         """
-        This method preform the phenotype simulation of the stoichiometric model, using the solver method and applying
+        This method perform the phenotype simulation of the stoichiometric model, using the solver method and applying
         the modifications present in the instance of overrideSimulProblem.
 
         Args:
@@ -320,10 +320,10 @@ class StoicSimulationProblem(SimulationProblem):
             new_constraints.update(self.constraints)
 
         if self.withCobraPy:
-            status, fluxDist = _run_stoic_simutation_with_cobra(self.model,
+            status, fluxDist = _run_stoic_simulation_with_cobra(self.model,
                                                                 constraints=new_constraints)
         else:
-            status, fluxDist = _run_stoic_simutation(self.model, objective=self.objective, minimize=self.minimize,
+            status, fluxDist = _run_stoic_simulation(self.model, objective=self.objective, minimize=self.minimize,
                                                      constraints=new_constraints, method=self.method)
         return StoicSimulationResult(self.model.id, solverStatus=status, ssFluxesDistrib=fluxDist,
                                      overrideSimulProblem=overrideSimulProblem)
@@ -342,7 +342,7 @@ class KineticSimulationProblem(SimulationProblem):
         t_steps : list
             list of exact time steps to evaluate (default: [0,1e9])
         timeout : int
-            Maximum time in secounds allowed to perform the simulation.
+            Maximum time in seconds allowed to perform the simulation.
 
     """
 
@@ -368,7 +368,7 @@ class KineticSimulationProblem(SimulationProblem):
 
     def simulate_with_flux(self, overrideSimulProblem=None, calc_flux=False):
         """
-        This method preform the phenotype simulation of the kinetic model, using the solverId method and applying the modifications present in the instance of overrideSimulProblem.
+        This method perform the phenotype simulation of the kinetic model, using the solverId method and applying the modifications present in the instance of overrideSimulProblem.
 
         Parameters
         -----------
@@ -531,8 +531,8 @@ class KineticSimulationProblem(SimulationProblem):
                                        ssConcentrations=sstateConc,
                                        overrideSimulProblem=overrideSimulProblem)
 
-## auxiliar functions
-def _run_stoic_simutation(model, objective, minimize, constraints, method):
+## auxiliary functions
+def _run_stoic_simulation(model, objective, minimize, constraints, method):
     if method == 'FBA':
         solution = FBA(model, objective=objective, minimize=minimize, constraints=constraints)
     elif method == 'pFBA':
@@ -543,7 +543,7 @@ def _run_stoic_simutation(model, objective, minimize, constraints, method):
     return solution.status, solution.values
 
 
-def _run_stoic_simutation_with_cobra(model, constraints):
+def _run_stoic_simulation_with_cobra(model, constraints):
     with model:
         for rId in list(constraints.keys()):
             reac = model.reactions.get_by_id(rId)
@@ -578,7 +578,7 @@ def _my_kinetic_solve_with_flux(model, finalParameters, finalFactors, initialCon
         print("Error on solver!!!")
         return solverStatus.ERROR,{}, {}, []
 
-    # values bellow solver precision will be set to 0
+    # values below solver precision will be set to 0
     finalRates.update({k: 0 for k, v in finalRates.items() if
                        v < SolverConfigurations.ABSOLUTE_TOL and v > - SolverConfigurations.ABSOLUTE_TOL})
     final_conc = OrderedDict(zip(model.metabolites.keys(), X[-1]))

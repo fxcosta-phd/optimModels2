@@ -42,7 +42,7 @@ def generate_ids(ids_direc = None, namelist = None, sep = "_"):
 
 def generate_first_population_hub(option, option2 = None):
     """
-    function that chooses the function to be used to generate the inicial population
+    function that chooses the function to be used to generate the initial population
     :param option: the option chosen
     :param option2: complementary for some options
     :return: a generated list of candidates according to the input options

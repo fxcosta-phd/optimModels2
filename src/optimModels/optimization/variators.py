@@ -3,7 +3,7 @@ from inspyred.ec.variators.crossovers import crossover
 from inspyred.ec.variators.mutators import mutator
 
 #####################################################################
-#   Operatores over integer set representation {id1, id2, ... ,id_n}
+#   Operators over integer set representation {id1, id2, ... ,id_n}
 #####################################################################
 @mutator
 def grow_mutation_intSetRep(random, candidate, args):
@@ -153,7 +153,7 @@ def uniform_crossover(random, mom, dad, args):
 
 
 ####################################################################################
-#   Operatores over a set of tuples  {(id1, val1), (id2, val2), ....(id_, val_n), }
+#   Operators over a set of tuples  {(id1, val1), (id2, val2), ....(id_, val_n), }
 ####################################################################################
 
 @mutator
@@ -182,7 +182,7 @@ def grow_mutation_intTupleRep(random, candidate, args):
     mutant = copy.copy(candidate)
 
     if len(mutant) < maxSize:
-        elem = _generate_new_tupple(random, mutant, bounder)
+        elem = _generate_new_tuple(random, mutant, bounder)
         mutant.add(elem)
     return mutant
 
@@ -211,12 +211,12 @@ def single_mutation_intTupleRep(random, candidate, args):
     mutant = copy.copy(candidate)
     index = random.randint(0, len(mutant) - 1) if len(mutant)>1 else 0
     mutantL = list(mutant)
-    mutantL[index] = _generate_new_tupple(random, mutant, bounder)
+    mutantL[index] = _generate_new_tuple(random, mutant, bounder)
     mutant = set(mutantL)
     return mutant
 
 
-def _generate_new_tupple(random, mutant, bounder):
+def _generate_new_tuple(random, mutant, bounder):
     reacsCandidate = {k for (k, v) in mutant}
     id1 = random.randint(bounder.lower_bound[0], bounder.upper_bound[0])
     id2 = random.randint(bounder.lower_bound[1], bounder.upper_bound[1])
@@ -302,7 +302,7 @@ def uniform_crossover_intTupleRep(random, mom, dad, args):
 
 
 #####################################################################################################
-#   Operatores over a tuple of integer set representation ({id1, id2,...id_n}, {id1, id2,..., id_n})
+#   Operators over a tuple of integer set representation ({id1, id2,...id_n}, {id1, id2,..., id_n})
 #####################################################################################################
 @mutator
 def grow_mutation_tuple_intSetRep(random, candidate, args):

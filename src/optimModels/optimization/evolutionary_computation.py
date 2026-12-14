@@ -93,7 +93,7 @@ def run_optimization(optimProbConf, resultFile= None, isMultiProc=False, populat
         list: the individuals of the last population.
 
     """
-    #TODO consider the initial poputalion
+    #TODO consider the initial population
 
     rand = Random()
     my_ec = ec.EvolutionaryComputation(rand)

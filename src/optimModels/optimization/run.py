@@ -31,7 +31,7 @@ def gecko_strain_optim(simulProblem, evaluationFunc, levels, type=optimType.PROT
         decoder = DecoderProtKnockouts(list(idsToManipulate))
     elif type == optimType.PROTEIN_UO:
         if not levels:
-            raise Exception("The specification of levels for under/over optimizarion is required!")
+            raise Exception("The specification of levels for under/over optimization is required!")
         decoder = DecoderProtUnderOverExpression(idsToManipulate, levels)
 
     initPopulation = None
@@ -95,13 +95,13 @@ def cbm_strain_optim(simulProblem, evaluationFunc, levels, type=optimType.REACTI
         decoder = DecoderReacKnockouts(idsToManipulate)
     elif type == optimType.REACTION_UO:
         if not levels:
-            raise Exception("The specification of levels for under/over optimizarion is required!")
+            raise Exception("The specification of levels for under/over optimization is required!")
         decoder = DecoderReacUnderOverExpression(idsToManipulate, levels)
     elif type == optimType.MEDIUM:
         decoder = DecoderMedium(idsToManipulate)
     elif type == optimType.MEDIUM_LEVELS:
         if not levels:
-            raise Exception("The specification of levels for teh optimizarion is required!")
+            raise Exception("The specification of levels for the optimization is required!")
         decoder = DecoderMediumLevels(idsToManipulate, levels)
     elif type == optimType.MEDIUM_REACTION_KO:
         decoder = DecoderMediumReacKO(drainsToManipulate, reacsToManipulate)
@@ -154,7 +154,7 @@ def kinetic_strain_optim(simulProblem, objFunc=None, levels=None, type = optimTy
 
     """
 
-    # assumption: the reactionParamsAssociation obj : id_reac--> vMax_paramaeter. The critical Genes are identify by the vMax parameter name
+    # assumption: the reactionParamsAssociation obj : id_reac--> vMax_parameter. The critical Genes are identified by the vMax parameter name
     allParams = list(set(itertools.chain.from_iterable(simulProblem.model.reacParamsFactors.values())))
     idsToManipulate = [x for x in allParams if x not in criticalParameters]
 
@@ -162,7 +162,7 @@ def kinetic_strain_optim(simulProblem, objFunc=None, levels=None, type = optimTy
         decoder = DecoderReacKnockouts(idsToManipulate)
     elif type == optimType.REACTION_UO:
         if not levels:
-            raise Exception("The specification of levels for under/over optimizarion is required!")
+            raise Exception("The specification of levels for under/over optimization is required!")
         decoder = DecoderReacUnderOverExpression(idsToManipulate, levels)
 
     # load initial population from file

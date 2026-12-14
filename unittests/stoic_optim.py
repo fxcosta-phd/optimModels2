@@ -94,7 +94,7 @@ if __name__ == "__main__":
         model = framed_model,
         optim_type = "KO",  # "KO", "UO", "MEDKO", "MEDUO", "KO+MEDKO"
         eval_func = stoic_eval_function,
-        constraints = {},  # contraints format: {"reac_id": (lb, up), ...}
+        constraints = {},  # constraints format: {"reac_id": (lb, up), ...}
         critical_proteins = "auto",  # can also use a list of reactions
         isMultiProc = False,  # replace with True to use multi-processing
         size = 10,  # chose max number of alterations, None uses default

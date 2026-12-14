@@ -47,10 +47,10 @@ class DecoderMediumLevels(Decoder):
         return result
 
     def decode_candidate_ids_to_index(self, identifiers):
-        """ Convert the list of tupples of identifiers into a list of tuples of integers (indexes).
+        """ Convert the list of tuples of identifiers into a list of tuples of integers (indexes).
 
         Args:
-            identifiers (list): List of tuples whit the parameters and levels ids
+            identifiers (list): List of tuples with the parameters and levels ids
 
         Returns: List of tuples indexes of parameters.
         """
@@ -59,7 +59,7 @@ class DecoderMediumLevels(Decoder):
 
     def get_override_simul_problem(self, candidate, simulProblem):
         """
-        Function to create a instance of OverrideSimulationProblem based on the candidate given by argument.
+        Function to create an instance of OverrideSimulationProblem based on the candidate given by argument.
         Args:
             candidate (list): candidate to decode
             simulProblem: Simulation problem instance.
@@ -269,7 +269,7 @@ class DecoderReacUnderOverExpression(Decoder):
         """ Convert the list of tuples of identifiers into a list of tuples of integers (indexes).
 
         Args:
-            identifiers (list): List of tuples whit the parameters and levels ids
+            identifiers (list): List of tuples with the parameters and levels ids
 
         Returns: List of tuples indexes of reactions.
         """
@@ -358,10 +358,10 @@ class DecoderProtUnderOverExpression(Decoder):
         return result
 
     def decode_candidate_ids_to_index(self, identifiers):
-        """ Convert the list of tupples of identifiers into a list of tuples of integers (indexes).
+        """ Convert the list of tuples of identifiers into a list of tuples of integers (indexes).
 
         Args:
-            identifiers (list): List of tuples whit the proteins and levels ids
+            identifiers (list): List of tuples with the proteins and levels ids
 
         Returns: List of tuples indexes.
         """

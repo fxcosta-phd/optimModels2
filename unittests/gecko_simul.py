@@ -146,15 +146,15 @@ if __name__ == "__main__":
     simul_result_ko = gecko_simulation_ko(
         model = yeast_single_pool,
         ko_proteins = [],  # list of protein_ids as str
-        constraints = {}  # contraints format: {"reac_id": (lb, up), ...}
+        constraints = {}  # constraints format: {"reac_id": (lb, up), ...}
         )
 
     # UO Option
     print("uo")
     simul_result_uo = gecko_simulation_uo(
         model = yeast_single_pool2,
-        uo_proteins = {},  # contraints format: {"protein_id": (0, expression level), ...}
-        constraints = {}  # contraints format: {"reac_id": (lb, up), ...}
+        uo_proteins = {},  # constraints format: {"protein_id": (0, expression level), ...}
+        constraints = {}  # constraints format: {"reac_id": (lb, up), ...}
         )
 
     # Third Step:

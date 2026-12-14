@@ -19,7 +19,7 @@ class OverrideStoicSimulProblem(OverrideSimulationProblem):
 
     def __init__(self, constraints={}):
         """
-        Create a instance of override stroichiometric simulation problem.
+        Create an instance of override stoichiometric simulation problem.
         Args:
             constraints (dict): Dictionary with the new constraints to be applied in the simulation ("reac_id": (LB, UB)).
         """

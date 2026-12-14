@@ -7,10 +7,10 @@ from optimModels.comm_optim.ea_setup import change_config
 
 def create_options(first = "random", new = "tourn", **kwargs):
     """
-    auxilliary function to create the options parameter for ea
+    auxiliary function to create the options parameter for ea
     :param str first: "random" or "headtstart"
     :param str new: "tourn", "keep", or "changeworst"
-    :param kwargs: aditional parameters
+    :param kwargs: additional parameters
     :return:
     """
     sample = kwargs.get("sample", [])
@@ -37,7 +37,7 @@ def create_options(first = "random", new = "tourn", **kwargs):
 
 if __name__ == "__main__":
     # Step 1
-    # Load any ammount of models in framed objects
+    # Load any amount of models in framed objects
     # All of the models should be loaded in the same notation style
     # The 10 models loaded below were arbitrarily chosen
     optimmodels_path = os.path.dirname(optimModels.__file__)
@@ -84,9 +84,9 @@ if __name__ == "__main__":
     # this function defines the method of creating the first and subsequent populations
     # on first: there is "random" and "headstart"
     # on new: there is "tourn", "keep", and "changeworst"
-    # changeworst requires the aditional argument quantity (int),
-    # indicating the number of least performing organisms to be swaped out each gen
-    # headstart and keep, require the aditional argument sample (list)
+    # changeworst requires the additional argument quantity (int),
+    # indicating the number of least performing organisms to be swapped out each gen
+    # headstart and keep, require the additional argument sample (list)
     # sample format depends on the quantity argument of the comm_model.ea() function
     # if quantity = 0, sample is a list of 1s and 0s indicating the organisms present with 1s
     # example =  [1, 0, 1, 0, 0, 0, 0, 0, 0, 0]
