@@ -1,3 +1,8 @@
+# Local Files
+*/local/*
+local/*
+sanity_checks.ipynb
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]
@@ -25,6 +30,7 @@ share/python-wheels/
 .installed.cfg
 *.egg
 MANIFEST
+.claude/*
 
 # Virtual environments
 .env
