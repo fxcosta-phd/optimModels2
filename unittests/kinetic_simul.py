@@ -157,15 +157,10 @@ class TestWorkerPool:
         process.daemon = True
         assert process.daemon is False
 
-    @pytest.mark.xfail(strict=True, raises=AssertionError,
-                       reason="BUG: MyPool sets Pool.Process, which Python>=3.8 calls with a context as first "
-                              "argument; creating the pool fails")
     def test_pool_runs_a_task(self):
         with MyPool(processes=1) as pool:
             assert pool.apply(abs, (-3,)) == 3
 
-    @pytest.mark.xfail(strict=True, raises=AssertionError,
-                       reason="BUG: simulations with a timeout (the default) go through the broken MyPool")
     def test_simulation_with_default_timeout(self, model):
         # Equivalent of the original kinetic_simul.py template, which used the default timeout.
         problem = KineticSimulationProblem(model, tSteps=[0, KineticConfigurations.STEADY_STATE_TIME])

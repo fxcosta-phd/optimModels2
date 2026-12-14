@@ -59,12 +59,24 @@ class NoDaemonProcess(multiprocessing.Process):
 
 
 
+class NoDaemonContext(type(multiprocessing.get_context())):
+    """Default multiprocessing context whose processes are never daemonic."""
+    Process = NoDaemonProcess
+
+
 class MyPool(multiprocessing.pool.Pool):
     """
+    Pool whose workers are non-daemonic, so they can start processes themselves.
+
     Note : sub-class multiprocessing.pool.Pool instead of multiprocessing.Pool
     because the latter is only a wrapper function, not a proper class.
+    Since Python 3.8 the Pool creates its workers through a context, so the
+    non-daemonic Process class is supplied through a custom context.
     """
-    Process = NoDaemonProcess
+
+    def __init__(self, *args, **kwargs):
+        kwargs["context"] = NoDaemonContext()
+        super().__init__(*args, **kwargs)
 
 
 # Names that moved to optimModels.experimental keep working from here, with a DeprecationWarning.

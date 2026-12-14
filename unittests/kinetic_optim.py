@@ -610,8 +610,6 @@ class TestEvaluator:
         with pytest.raises(KeyError):
             evaluators.parallel_evaluation_mp([{0}], {"mp_evaluator": evaluators.evaluator})
 
-    @pytest.mark.xfail(strict=True, raises=AssertionError,
-                       reason="BUG: parallel evaluation uses MyPool, which fails on Python>=3.8")
     def test_parallel_evaluation(self, problem, vmax_ids, capsys):
         config = OptimProblemConfiguration(problem, type=optimType.REACTION_KO,
                                            decoder=DecoderReacKnockouts(vmax_ids),
