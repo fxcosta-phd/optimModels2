@@ -223,12 +223,30 @@ class TestKineticSimulationProblem:
         assert list(time_course.index) == [0, 1, 10]
         assert list(time_course.columns) == list(model.metabolites)
 
-    @pytest.mark.xfail(strict=True, reason="BUG: calculate_flux uses parsedRates/parsedRules/reacParamsFactors/"
-                                           "get_parameters, which KineticModel renamed to snake_case")
     def test_simulate_with_flux_calculates_fluxes(self, model):
         problem = KineticSimulationProblem(model, tSteps=[0, 1, 10], timeout=None)
-        fluxes = problem.simulate_with_flux(calc_flux=True).get_over_time_flux()
+        result = problem.simulate_with_flux(calc_flux=True)
+        fluxes = result.get_over_time_flux()
         assert list(fluxes.columns) == list(model.reactions)
+        assert list(fluxes.index) == [0, 1, 10]
+        assert fluxes.index.name == "Time"
+        assert fluxes["vsersynth"].iloc[-1] > 0
+
+    def test_calculated_fluxes_apply_the_override(self, model):
+        problem = KineticSimulationProblem(model, tSteps=[0, 1, 10], timeout=None)
+        wild_type = problem.simulate_with_flux(calc_flux=True).get_over_time_flux()
+        knockout = problem.simulate_with_flux(OverrideKineticSimulProblem({"rmaxSerSynth": 0}), calc_flux=True)
+        assert (knockout.get_over_time_flux()["vsersynth"] == 0).all()
+        # same initial concentrations, so at t=0 the rate scales with the factor
+        doubled = problem.simulate_with_flux(OverrideKineticSimulProblem({"rmaxSerSynth": 2}), calc_flux=True)
+        assert doubled.get_over_time_flux()["vsersynth"].iloc[0] == pytest.approx(2 * wild_type["vsersynth"].iloc[0])
+
+    def test_simulate_with_flux_and_timeout(self, model):
+        problem = KineticSimulationProblem(model, tSteps=[0, 1, 10], timeout=60)
+        assert problem.simulate_with_flux().get_over_time_flux() == {}
+        result = problem.simulate_with_flux(OverrideKineticSimulProblem({"rmaxSerSynth": 0}), calc_flux=True)
+        assert result.get_solver_status() == solverStatus.OPTIMAL
+        assert (result.get_over_time_flux()["vsersynth"] == 0).all()
 
     def test_problem_is_picklable(self, problem):
         assert pickle.loads(pickle.dumps(problem)).get_time_steps() == problem.get_time_steps()

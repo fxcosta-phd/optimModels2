@@ -1,7 +1,6 @@
 import time
 from abc import ABCMeta, abstractmethod
 from collections import OrderedDict
-import re
 from optimModels.utils.utils import MyPool
 from optimModels._deprecation import moved_attributes
 from optimModels.simulation.simul_results import kineticSimulationResult
@@ -108,19 +107,20 @@ class KineticSimulationProblem(SimulationProblem):
                                                                 final_factors,
                                                                 initConcentrations,
                                                                 self.get_time_steps())
-            if calc_flux:
-                flux=self.calculate_flux(Conc,overrideSimulProblem)
+            if calc_flux and status == solverStatus.OPTIMAL:
+                flux = self.calculate_flux(Conc, overrideSimulProblem)
             else:
-                flux={}
+                flux = {}
         else:
             p = MyPool(processes=1)
             res = p.apply_async(_my_kinetic_solve_with_flux, (
                 self.get_model(), self.parameters, final_factors, initConcentrations,
                 self.get_time_steps()))
+            flux = {}
             try:
                 status, sstateRates, sstateConc, Conc = res.get(self.timeout)  # Wait timeout seconds for func to complete.
-                if calc_flux:
-                    flux=self.calculate_flux(Conc)
+                if calc_flux and status == solverStatus.OPTIMAL:
+                    flux = self.calculate_flux(Conc, overrideSimulProblem)
             except Exception:
                 print("Aborting due to timeout")
                 sstateRates = {}
@@ -135,74 +135,30 @@ class KineticSimulationProblem(SimulationProblem):
                                        ssConcentrations=sstateConc,
                                        overrideSimulProblem=overrideSimulProblem, timeConc=Conc, timeFlux=flux)
 
-    def calculate_flux(self,conc,overrideSimulProblem=None):
-        final_factors = {}
-        if overrideSimulProblem:
-            final_factors = overrideSimulProblem.factors
-            factorsParam = OrderedDict([(k,v) for k, v in final_factors.items()])
-            rates = OrderedDict()
-            for rId in self.get_model().reactions.keys():
-                newExp = self.get_model().parsedRates[rId]
-                if rId in self.get_model().reacParamsFactors.keys():
-                    toModify = set(factorsParam.keys()).intersection(self.get_model().reacParamsFactors[rId])
-                    if len(toModify) > 0:
-                        for elem in toModify:
-                            newExp = re.sub(r"([pv]\['" + elem + r"'\])", str(factorsParam[elem]) + r" * \1", newExp);
-                rates[rId] = newExp
-            p=self.get_model().get_parameters()
-            r=self.get_model().parsedRules
-            time=self.get_time_steps()
-            v=OrderedDict()
-            x=OrderedDict()
-            flux=OrderedDict()
-            try:
-                go=0
-                while go!=len(conc.iloc[:,0]):
-                    t=time[go]
-                    for i in range(len(conc.iloc[go,:])):
-                        x[i]=conc.iloc[go,i]
-                    for k in r.keys():
-                        v[k]=eval(r[k])
-                    for j in rates.keys():
-                        value=eval(rates[j])
-                        if j not in flux:
-                            flux[j]=[value]
-                        else:
-                            flux[j].append(value)
-                    go+=1
-            except Exception as e:
-                print("Error in calculate_flux: " +str(e))
-            reactions=pd.DataFrame(flux,self.tSteps)
-            reactions.index.name="Time"
-            return (reactions)
-        else:
-            rates=self.get_model().parsedRates
-            p=self.get_model().get_parameters()
-            r=self.get_model().parsedRules
-            time=self.get_time_steps()
-            v=OrderedDict()
-            x=OrderedDict()
-            flux=OrderedDict()
-            try:
-                go=0
-                while go!=len(conc.iloc[:,0]):
-                    t=time[go]
-                    for i in range(len(conc.iloc[go,:])):
-                        x[i]=conc.iloc[go,i]
-                    for k in r.keys():
-                        v[k]=eval(r[k])
-                    for j in rates.keys():
-                        value=eval(rates[j])
-                        if j not in flux:
-                            flux[j]=[value]
-                        else:
-                            flux[j].append(value)
-                    go+=1
-            except Exception as e:
-                print("Error in calculate_flux: " + str(e))
-            reactions=pd.DataFrame(flux,self.tSteps)
-            reactions.index.name="Time"
-            return (reactions)
+    def calculate_flux(self, conc, overrideSimulProblem=None):
+        """
+        Calculate the reaction rates at each time point of a concentration time course.
+
+        Args:
+            conc (pandas.DataFrame): concentrations over time, one row per time point and one column per
+                metabolite, as returned in kineticSimulationResult.get_over_time_conc().
+            overrideSimulProblem (OverrideKineticSimulProblem): modifications applied in the simulation.
+
+        Returns:
+            pandas.DataFrame: reaction rates, one row per time point (index "Time") and one column per reaction.
+        """
+        final_factors = overrideSimulProblem.factors if overrideSimulProblem else {}
+        rates = OrderedDict()
+        f = self.get_model().get_ode(r_dict=rates, params=self.parameters, factors=final_factors)
+
+        flux = OrderedDict((rId, []) for rId in self.get_model().reactions)
+        for t, row in zip(conc.index, conc.itertuples(index=False)):
+            f(t, list(row))
+            for rId in flux:
+                flux[rId].append(rates[rId])
+        reactions = pd.DataFrame(flux, index=conc.index)
+        reactions.index.name = "Time"
+        return reactions
 
     def simulate(self, overrideSimulProblem=None):
         """
