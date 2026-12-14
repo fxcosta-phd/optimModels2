@@ -41,3 +41,130 @@ pip install --upgrade pip
 pip install -e ".[dev]"
 pytest
 ```
+
+## Usage
+
+The basic usage below follows [unittests/basic_usage.ipynb](unittests/basic_usage.ipynb)
+section by section, with the same code and variable names. The notebook adds outputs, a
+time-course plot and a `QUICK` switch that shortens the optimizations.
+
+The examples use the Chassagnole et al. (2002) *E. coli* central carbon metabolism model
+shipped in [examples/models/chassagnole2002.xml](examples/models/chassagnole2002.xml),
+and are meant to be run from the repository root.
+
+```python
+from optimModels import (build_evaluation_function, kinetic_simulation,
+                         kinetic_strain_optim, load_kinetic_model)
+from optimModels.simulation.simul_problems import KineticSimulationProblem
+from optimModels.utils.constantes import optimType
+
+MODEL_FILE = "examples/models/chassagnole2002.xml"
+```
+
+### Loading a kinetic model
+
+`param_map` selects the parameters that can be manipulated: a regex applied to the rate laws
+(here every `rmax*` vMax parameter) or a dict `{reaction_id: [param_id, ...]}`.
+
+```python
+model = load_kinetic_model(MODEL_FILE, param_map=r"(rmax\w*)")
+```
+
+### Simulation
+
+`kinetic_simulation` integrates the ODEs up to `time` (default `1e9`) and returns the
+steady-state fluxes and concentrations.
+
+#### Wild type
+
+```python
+wild_type = kinetic_simulation(model)
+wild_type.print()  # status, fluxes, concentrations, modifications
+
+fluxes = wild_type.get_steady_state_fluxes()         # {reaction_id: flux}
+concs = wild_type.get_steady_state_concentrations()  # {metabolite_id: concentration}
+```
+
+#### Different parameter values
+
+`parameters` overrides model parameters, e.g. the dilution rate.
+
+```python
+low_dil = kinetic_simulation(model, parameters={"Dil": 0.2 / 3600})
+```
+
+#### Knockouts and under/over expression
+
+`factors` multiplies vMax parameters: `0` is a knockout, values in `(0, 1)` under-express,
+values above `1` over-express.
+
+```python
+knockout = kinetic_simulation(model, factors={"rmaxG6PDH": 0.0})
+over = kinetic_simulation(model, factors={"rmaxG6PDH": 2.0})
+```
+
+#### Time courses
+
+`kinetic_simulation` only keeps the steady state. For concentrations and fluxes over time, build a
+`KineticSimulationProblem` with the time points you want and call `simulate_with_flux`. Both time
+courses are pandas DataFrames indexed by time.
+
+```python
+import numpy as np
+
+time_problem = KineticSimulationProblem(model, tSteps=np.linspace(0, 50, 101), timeout=None)
+time_result = time_problem.simulate_with_flux(calc_flux=True)
+
+conc_over_time = time_result.get_over_time_conc()  # rows: time points, columns: metabolites
+flux_over_time = time_result.get_over_time_flux()  # rows: time points, columns: reactions
+```
+
+### Strain optimization
+
+An evolutionary algorithm searches for the set of modifications that maximizes an evaluation
+function. It runs on a `KineticSimulationProblem`.
+
+With the default settings (200 generations, population of 100) an optimization takes a long
+time; see `EAConfigurations` in `optimModels.optimization.evolutionary_computation`.
+
+```python
+problem = KineticSimulationProblem(model, tSteps=[0, 1e9], timeout=None)
+
+# Maximize the flux through serine synthesis
+objective = build_evaluation_function("targetFlux", ["vsersynth"])
+```
+
+#### Reaction knockouts
+
+At most `candidateSize` knockouts per solution. Candidates for which the ODE solver fails are
+reported (`Error on solver!!!`) and discarded, which is expected.
+
+```python
+ko_solutions = kinetic_strain_optim(problem, objFunc=objective,
+                                    type=optimType.REACTION_KO, candidateSize=3)
+for solution in ko_solutions:
+    print(dict(solution.get_override_simul_problem().factors),
+          "-> vsersynth =", solution.get_fluxes_distribution()["vsersynth"])
+```
+
+#### Under/over expression
+
+Each selected vMax is multiplied by one of `levels`. `resultFile` (optional) logs every generation.
+
+```python
+levels = [0, 2**-5, 2**-4, 2**-3, 2**-2, 2**-1, 2, 2**2, 2**3, 2**4, 2**5]
+
+uo_solutions = kinetic_strain_optim(problem, objFunc=objective, levels=levels,
+                                    type=optimType.REACTION_UO, candidateSize=3)
+for solution in uo_solutions:
+    print(dict(solution.get_override_simul_problem().factors),
+          "-> vsersynth =", solution.get_fluxes_distribution()["vsersynth"])
+```
+
+#### Other options
+
+- `criticalParameters=[...]` keeps parameters out of the search.
+- `isMultiProc=True` evaluates candidates in parallel.
+- Other evaluation functions for `build_evaluation_function`: `"BPCY"`, `"MinNumberReac"`,
+  `"BP_MinModifications"`, `"MinNumberReacAndMaxFlux"`, `"MinCandSizeWithLevelsAndMaxTarget"`,
+  `"FitExperimentalDataSSConc"`, `"FitExperimentalDataSSFlux"`, `"FitExperimentalDataTimeConc"`.
