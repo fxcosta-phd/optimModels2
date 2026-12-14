@@ -88,13 +88,13 @@ def run_optimization(optimProbConf, resultFile= None, isMultiProc=False, populat
     optimProbConf (OptimProblemConfiguration): This object contains all information to perform the strain optimization task.
     resultFile (str): The path file to store all the results obtained during the optimization (default results are not saved into a file)
     isMultiProc (bool): True, if the user wants parallelize the population evaluation. (default False)
+    population (list): Candidates used to seed the initial population (default None: random initial population).
+        At most EAConfigurations.POPULATION_SIZE candidates are used.
 
     Returns
         list: the individuals of the last population.
 
     """
-    #TODO consider the initial population
-
     rand = Random()
     my_ec = ec.EvolutionaryComputation(rand)
     my_ec.selector = ec.selectors.tournament_selection
@@ -130,6 +130,7 @@ def run_optimization(optimProbConf, resultFile= None, isMultiProc=False, populat
 
 
     config = optimProbConf.get_ea_configurations()
+    seeds = list(population)[:config.POPULATION_SIZE] if population else None
 	
 	
     if isMultiProc:
@@ -139,6 +140,7 @@ def run_optimization(optimProbConf, resultFile= None, isMultiProc=False, populat
             nprocs = config.NUM_CPUS
         print("number of proc" , nprocs)
         final_pop = my_ec.evolve(generator=myGenerator,
+                                 seeds=seeds,
                                  evaluator=evaluators.parallel_evaluation_mp,
                                  mp_evaluator=evaluators.evaluator,
                                  mp_nprocs = nprocs,
@@ -156,6 +158,7 @@ def run_optimization(optimProbConf, resultFile= None, isMultiProc=False, populat
                                  tournament_size=config.TOURNAMENT_SIZE)
     else:
         final_pop = my_ec.evolve(generator=myGenerator,
+                                 seeds=seeds,
                                  evaluator=evaluators.evaluator,
                                  bounder=ec.Bounder(bounds[0], bounds[1]),
                                  pop_size=config.POPULATION_SIZE,

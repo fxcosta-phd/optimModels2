@@ -1,3 +1,5 @@
+import ast
+
 
 def load_population (initPopFile = None, decoder = None):
     """
@@ -7,10 +9,11 @@ def load_population (initPopFile = None, decoder = None):
         decoder (Decoder): decoder to decode the candidates.
 
     Returns:
-        num_generations(str): number of the generation
+        num_generations(int): number of the next generation (0 when no file is given)
         population (list): list of candidates
         fitness (list): fitness values for each candidate
     """
+    num_generations = 0
     population = []
     fitness = []
     if initPopFile is not None:
@@ -22,7 +25,7 @@ def load_population (initPopFile = None, decoder = None):
              fields = line.split(';')
              num_generations = int(fields[0]) + 1
              fitness.append(fields[1])
-             candidateIds = eval(fields[3])
+             candidateIds = ast.literal_eval(fields[3].strip())
              candidate = set(decoder.decode_candidate_ids_to_index(candidateIds))
              population.append(candidate)
         file.close()

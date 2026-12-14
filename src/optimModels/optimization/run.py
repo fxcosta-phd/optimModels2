@@ -30,7 +30,7 @@ def kinetic_strain_optim(simulProblem, objFunc=None, levels=None, type = optimTy
     """
 
     # assumption: the reactionParamsAssociation obj : id_reac--> vMax_parameter. The critical Genes are identified by the vMax parameter name
-    allParams = list(set(itertools.chain.from_iterable(simulProblem.model.reacParamsFactors.values())))
+    allParams = list(set(itertools.chain.from_iterable(simulProblem.model.reac_params_factors.values())))
     idsToManipulate = [x for x in allParams if x not in criticalParameters]
 
     if type == optimType.REACTION_KO:
@@ -39,11 +39,13 @@ def kinetic_strain_optim(simulProblem, objFunc=None, levels=None, type = optimTy
         if not levels:
             raise Exception("The specification of levels for under/over optimization is required!")
         decoder = DecoderReacUnderOverExpression(idsToManipulate, levels)
+    else:
+        raise Exception("kinetic_strain_optim supports only optimType.REACTION_KO and optimType.REACTION_UO.")
 
     # load initial population from file
     initPopulation = None
     if initPopFile is not None:
-        numGeneration, initPopulation = load_population(initPopFile, decoder)
+        numGeneration, initPopulation, _ = load_population(initPopFile, decoder)
 
     # build optimization configuration problem
     eaConfig = EAConfigurations()
@@ -127,12 +129,15 @@ def print_results (fileName, population, optimConfig):
    Save the results of a generation in the selected file.
     Args:
         fileName (string): file where the results are stored. If the file already exist append the new information.
+            If None, nothing is written.
         population: list of candidates
         optimConfig: optimization configuration object with the decoder of solutions
 
     Returns:
 
     """
+    if fileName is None:
+        return
 
     file = open(fileName, 'a')
     file.write("population_size;candidate_max_size;crossover_rate; mutation_rate;new_candidates_rate; num_elites\n")

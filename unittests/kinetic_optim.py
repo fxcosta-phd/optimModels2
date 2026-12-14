@@ -557,10 +557,8 @@ class TestObservers:
         assert population == [{0, 2}, {1}]
         assert fitness == ["1.5", "0.5"]
 
-    @pytest.mark.xfail(strict=True, raises=UnboundLocalError,
-                       reason="BUG: load_population() with its default initPopFile=None fails")
     def test_load_population_without_file(self):
-        observers.load_population()
+        assert observers.load_population() == (0, [], [])
 
 
 # ---------------------------------------------------------------------------
@@ -686,6 +684,15 @@ class TestRunOptimization:
         lines = path.read_text().splitlines()
         assert any(line.startswith("2;") for line in lines)  # last generation recorded
 
+    def test_initial_population_seeds_the_run(self, problem, vmax_ids, capsys):
+        conf = OptimProblemConfiguration(problem, type=optimType.REACTION_KO,
+                                         decoder=DecoderReacKnockouts(vmax_ids),
+                                         evaluationFunc=build_evaluation_function("targetFlux", ["vsersynth"]),
+                                         EAConfig=small_ea_config(generations=0))
+        seed = {len(vmax_ids) - 1}
+        population = run_optimization(conf, population=[seed])
+        assert any(set(ind.candidate) == seed for ind in population)
+
 
 class TestKineticStrainOptim:
     @pytest.fixture(autouse=True)
@@ -694,48 +701,32 @@ class TestKineticStrainOptim:
         monkeypatch.setattr(run_module, "EAConfigurations", lambda: small_ea_config())
 
     def test_under_over_expression_requires_levels(self, problem):
-        problem.model.reacParamsFactors = problem.model.reac_params_factors  # get past the stale attribute
-        try:
-            with pytest.raises(Exception, match="levels"):
-                kinetic_strain_optim(problem, objFunc=TargetFlux(["vsersynth"]), type=optimType.REACTION_UO)
-        finally:
-            del problem.model.reacParamsFactors
+        with pytest.raises(Exception, match="levels"):
+            kinetic_strain_optim(problem, objFunc=TargetFlux(["vsersynth"]), type=optimType.REACTION_UO)
 
-    @pytest.mark.xfail(strict=True, raises=AttributeError,
-                       reason="BUG: kinetic_strain_optim reads model.reacParamsFactors, which KineticModel "
-                              "renamed to reac_params_factors")
+    def test_unsupported_type_raises(self, problem):
+        with pytest.raises(Exception, match="REACTION_KO and optimType.REACTION_UO"):
+            kinetic_strain_optim(problem, objFunc=TargetFlux(["vsersynth"]), type=optimType.MEDIUM)
+
     def test_knockout(self, problem, tmp_path, capsys):
         results = kinetic_strain_optim(problem, objFunc=build_evaluation_function("targetFlux", ["vsersynth"]),
                                        candidateSize=2, resultFile=str(tmp_path / "res.csv"))
         assert results and all(r.get_solver_status() == solverStatus.OPTIMAL for r in results)
 
-    @pytest.mark.xfail(strict=True, raises=AttributeError,
-                       reason="BUG: kinetic_strain_optim reads model.reacParamsFactors (see test_knockout)")
     def test_critical_parameters_are_never_modified(self, problem, tmp_path, capsys):
         critical = ["rmaxPGI", "rmaxPFK"]
         results = kinetic_strain_optim(problem, objFunc=build_evaluation_function("targetFlux", ["vsersynth"]),
                                        levels=LEVELS, type=optimType.REACTION_UO, criticalParameters=critical,
                                        resultFile=str(tmp_path / "res.csv"))
+        assert results
         for result in results:
             assert not set(critical) & set(result.get_override_simul_problem().get_modifications())
 
-    @pytest.mark.xfail(strict=True, reason="BUG: kinetic_strain_optim fails without a resultFile, because "
-                                           "print_results opens fileName=None")
     def test_without_result_file(self, problem, capsys):
-        problem.model.reacParamsFactors = problem.model.reac_params_factors
-        try:
-            assert kinetic_strain_optim(problem, objFunc=TargetFlux(["vsersynth"]))
-        finally:
-            del problem.model.reacParamsFactors
+        assert kinetic_strain_optim(problem, objFunc=TargetFlux(["vsersynth"]))
 
-    @pytest.mark.xfail(strict=True, reason="BUG: kinetic_strain_optim unpacks two values from load_population, "
-                                           "which returns three")
     def test_initial_population_file(self, problem, vmax_ids, tmp_path, capsys):
         init = tmp_path / "init.csv"
         init.write_text("0;0.1;{0};['%s']\n" % vmax_ids[0])
-        problem.model.reacParamsFactors = problem.model.reac_params_factors
-        try:
-            assert kinetic_strain_optim(problem, objFunc=TargetFlux(["vsersynth"]),
-                                        resultFile=str(tmp_path / "res.csv"), initPopFile=str(init))
-        finally:
-            del problem.model.reacParamsFactors
+        assert kinetic_strain_optim(problem, objFunc=TargetFlux(["vsersynth"]),
+                                    resultFile=str(tmp_path / "res.csv"), initPopFile=str(init))
