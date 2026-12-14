@@ -4,11 +4,13 @@ Covers optimModels.model.kineticModel, optimModels.simulation.run.kinetic_simula
 KineticSimulationProblem and the private solve helper in
 optimModels.simulation.simul_problems.
 """
-import pathlib
 import pickle
+import os
 import subprocess
 import sys
 from collections import OrderedDict
+from contextlib import nullcontext
+from types import SimpleNamespace
 
 import pandas as pd
 import pytest
@@ -18,34 +20,26 @@ from optimModels.simulation.override_simul_problem import OverrideKineticSimulPr
 from optimModels.simulation.run import kinetic_simulation
 from optimModels.simulation.simul_problems import KineticSimulationProblem, _my_kinetic_solve
 from optimModels.utils.constantes import solverStatus
+from unittests.test_utils import CHASSAGNOLE, MILLARD, MIXED, MODELS, mixed_steady_state, model_path
 
-MODELS = pathlib.Path(__file__).resolve().parents[1] / "examples" / "models"
-CHASSAGNOLE = MODELS / "chassagnole2002.xml"
-MILLARD = MODELS / "Millard2016v2.xml"
-VMAX_REGEX = r"(rmax\w*)"  # vMax-like parameters of the Chassagnole model, e.g. rmaxPGI
-
-
-def _model_path(path):
-    if not path.exists():
-        pytest.skip(f"example model not found: {path}")
-    return str(path)
-
-
-@pytest.fixture(scope="module")
-def model():
-    return load_kinetic_model(_model_path(CHASSAGNOLE), VMAX_REGEX)
-
-
-@pytest.fixture(scope="module")
-def wild_type(model):
-    return KineticSimulationProblem(model, tSteps=[0, 1e9], timeout=None).simulate()
+SRC = MODELS.parents[1] / "src"
 
 
 @pytest.fixture
-def problem(model):
-    # timeout=None solves in-process; a timeout starts a worker process (see kinetic_simul.py)
-    return KineticSimulationProblem(model, tSteps=[0, 1e9], timeout=None)
+def mixed(mixed_model_file):
+    """The mixed-naming model, loaded with nothing selected."""
+    return load_kinetic_model(mixed_model_file)
 
+
+@pytest.fixture(scope="module")
+def millard():
+    """The Millard model with nothing selected; tests may change its selection only."""
+    return load_kinetic_model(model_path(MILLARD))
+
+
+@pytest.fixture
+def time_course_problem(model):
+    return KineticSimulationProblem(model, tSteps=[0, 1, 10], timeout=None)
 
 # ---------------------------------------------------------------------------
 # load_kinetic_model
@@ -62,23 +56,18 @@ class TestLoadKineticModel:
         assert model.reac_params_factors["vsersynth"] == ["rmaxSerSynth"]
         assert all(params for params in model.reac_params_factors.values())
 
-    def test_dict_param_map_is_used_verbatim(self):
-        mapping = {"vPGI": ["rmaxPGI"], "vPFK": ["rmaxPFK"]}
-        loaded = load_kinetic_model(_model_path(CHASSAGNOLE), mapping)
-        assert dict(loaded.reac_params_factors) == mapping
+    @pytest.mark.parametrize("path, mapping, n_reactions", [
+        (CHASSAGNOLE, {"vPGI": ["rmaxPGI"], "vPFK": ["rmaxPFK"]}, 48),
+        (MILLARD, OrderedDict([("PGI", ["PGI_Vmax"]), ("XCH_ACE1", ["XCH_ACE1_Vmax"])]), 68),
+    ], ids=["dict, Chassagnole", "OrderedDict, Millard"])
+    def test_mapping_param_map_is_used_verbatim(self, path, mapping, n_reactions):
+        loaded = load_kinetic_model(model_path(path), mapping)
+        assert list(loaded.reac_params_factors.items()) == list(mapping.items())
+        assert len(loaded.reactions) == n_reactions
 
-    def test_ordered_dict_param_map_millard(self):
-        mapping = OrderedDict([("PGI", ["PGI_Vmax"]), ("XCH_ACE1", ["XCH_ACE1_Vmax"])])
-        loaded = load_kinetic_model(_model_path(MILLARD), mapping)
-        assert loaded.reac_params_factors == mapping
-        assert len(loaded.reactions) == 68
-
-    def test_no_param_map_gives_empty_mapping(self):
-        assert len(load_kinetic_model(_model_path(CHASSAGNOLE)).reac_params_factors) == 0
-
-    def test_empty_list_param_map_gives_empty_mapping(self):
-        # the legacy scripts called load_kinetic_model(file, [])
-        assert len(load_kinetic_model(_model_path(CHASSAGNOLE), []).reac_params_factors) == 0
+    @pytest.mark.parametrize("param_map", [(), ([],)], ids=["no param_map", "empty list (legacy scripts)"])
+    def test_without_selection_the_mapping_is_empty(self, param_map):
+        assert len(load_kinetic_model(model_path(CHASSAGNOLE), *param_map).reac_params_factors) == 0
 
     def test_missing_file_raises(self, tmp_path):
         with pytest.raises(IOError):
@@ -91,98 +80,17 @@ class TestLoadKineticModel:
 # ---------------------------------------------------------------------------
 # SBML function definitions and parameters with mixed naming conventions
 # ---------------------------------------------------------------------------
-# Constant values of the small model below; its steady state can be computed by hand.
-MIXED = {"A": 2.0, "rmaxANS": 3.0, "KmANS": 1.0, "Kcat17AKGDH": 0.5, "VmfPPS": 1.5,
-         "KfICDHyr": 0.25, "CS": 4.0, "Defaultmc": 1.0}
-
-
-def _write_mixed_naming_model(path):
-    """
-    A -> B -> C -> D -> (out), with B -> (out) as a branch. It reproduces two features of models
-    assembled from several published sources and exported by COPASI:
-
-    - rate laws call SBML function definitions named "Function_for_<reaction>";
-    - parameter names follow no single convention (rmaxANS, Kcat17AKGDH, KfICDHyr, CS, VmfPPS),
-      KmANS is local to R_ANS and Defaultmc is a global shared by two rate laws.
-    """
-    import libsbml
-
-    doc = libsbml.SBMLDocument(2, 4)
-    sbml = doc.createModel()
-    sbml.setId("mixed_naming")
-    compartment = sbml.createCompartment()
-    compartment.setId("cell")
-    compartment.setSize(1.0)
-
-    for f_id, formula in [("Function_for_R_ANS", "lambda(V, S, Km, V * S / (Km + S))"),
-                          ("Function_for_R_ICDHyr", "lambda(k, S, k * S)")]:
-        function = sbml.createFunctionDefinition()
-        function.setId(f_id)
-        function.setMath(libsbml.parseL3Formula(formula))
-
-    for s_id in "ABCD":
-        species = sbml.createSpecies()
-        species.setId(s_id)
-        species.setCompartment("cell")
-        species.setInitialConcentration(MIXED["A"] if s_id == "A" else 0.0)
-        species.setBoundaryCondition(s_id == "A")
-        species.setConstant(s_id == "A")
-
-    for p_id in ["rmaxANS", "Kcat17AKGDH", "VmfPPS", "KfICDHyr", "CS", "Defaultmc"]:
-        parameter = sbml.createParameter()
-        parameter.setId(p_id)
-        parameter.setValue(MIXED[p_id])
-        parameter.setConstant(True)
-
-    reactions = [
-        ("R_ANS", "A", "B", "cell * Function_for_R_ANS(rmaxANS, A, KmANS)", {"KmANS": MIXED["KmANS"]}),
-        ("R_AKGDH", "B", "C", "Kcat17AKGDH * B / Defaultmc", {}),
-        ("R_PPS", "B", None, "VmfPPS * B / Defaultmc", {}),
-        ("R_ICDHyr", "C", "D", "Function_for_R_ICDHyr(KfICDHyr, C)", {}),
-        ("R_CS", "D", None, "CS * D", {}),
-    ]
-    for r_id, substrate, product, formula, local_params in reactions:
-        reaction = sbml.createReaction()
-        reaction.setId(r_id)
-        reaction.setReversible(False)
-        reaction.createReactant().setSpecies(substrate)
-        if product:
-            reaction.createProduct().setSpecies(product)
-        law = reaction.createKineticLaw()
-        for lp_id, value in local_params.items():
-            local = law.createParameter()
-            local.setId(lp_id)
-            local.setValue(value)
-        law.setMath(libsbml.parseL3Formula(formula))
-
-    assert libsbml.writeSBMLToFile(doc, str(path))
-    return str(path)
-
-
-@pytest.fixture
-def mixed_model_file(tmp_path):
-    return _write_mixed_naming_model(tmp_path / "mixed_naming.xml")
-
-
-def _mixed_steady_state():
-    v_ans = MIXED["rmaxANS"] * MIXED["A"] / (MIXED["KmANS"] + MIXED["A"])
-    b = v_ans * MIXED["Defaultmc"] / (MIXED["Kcat17AKGDH"] + MIXED["VmfPPS"])
-    c = MIXED["Kcat17AKGDH"] * b / (MIXED["Defaultmc"] * MIXED["KfICDHyr"])
-    d = MIXED["KfICDHyr"] * c / MIXED["CS"]
-    return {"B": b, "C": c, "D": d}
-
 
 class TestFunctionDefinitions:
-    def test_function_calls_are_expanded_into_the_rate_laws(self, mixed_model_file):
-        loaded = load_kinetic_model(mixed_model_file)
-        assert "Function_for_" not in loaded.ratelaws["R_ANS"]
-        assert "rmaxANS" in loaded.ratelaws["R_ANS"] and "KmANS" in loaded.ratelaws["R_ANS"]
+    def test_function_calls_are_expanded_into_the_rate_laws(self, mixed):
+        assert "Function_for_" not in mixed.ratelaws["R_ANS"]
+        assert "rmaxANS" in mixed.ratelaws["R_ANS"] and "KmANS" in mixed.ratelaws["R_ANS"]
 
     def test_model_with_function_definitions_simulates_to_the_right_steady_state(self, mixed_model_file):
         result = kinetic_simulation(load_kinetic_model(mixed_model_file))
         assert result.get_solver_status() == solverStatus.OPTIMAL
         concentrations = result.get_steady_state_concentrations()
-        for s_id, expected in _mixed_steady_state().items():
+        for s_id, expected in mixed_steady_state().items():
             assert concentrations[s_id] == pytest.approx(expected, rel=1e-5)
 
     def test_undefined_names_are_reported_when_loading(self):
@@ -193,21 +101,19 @@ class TestFunctionDefinitions:
 
 
 class TestParameterRecognition:
-    def test_every_parameter_of_every_rate_law_is_recognized(self, mixed_model_file):
-        loaded = load_kinetic_model(mixed_model_file)
-        assert dict(loaded.reaction_parameters) == {
+    def test_every_parameter_of_every_rate_law_is_recognized(self, mixed):
+        assert dict(mixed.reaction_parameters) == {
             "R_ANS": ["rmaxANS", "KmANS"],  # also those passed as function arguments
             "R_AKGDH": ["Kcat17AKGDH", "Defaultmc"],
             "R_PPS": ["VmfPPS", "Defaultmc"],
             "R_ICDHyr": ["KfICDHyr"],
             "R_CS": ["CS"],
         }
-        assert len(loaded.reac_params_factors) == 0  # nothing is selected unless asked for
+        assert len(mixed.reac_params_factors) == 0  # nothing is selected unless asked for
 
-    def test_parameters_table(self, mixed_model_file):
-        loaded = load_kinetic_model(mixed_model_file)
-        loaded.select_parameters({"R_CS": ["CS"]})
-        table = loaded.parameters_table().set_index(["reaction", "parameter"])
+    def test_parameters_table(self, mixed):
+        mixed.select_parameters({"R_CS": ["CS"]})
+        table = mixed.parameters_table().set_index(["reaction", "parameter"])
         assert list(table.columns) == ["name", "scope", "value", "n_reactions", "selected"]
         assert table.loc[("R_ANS", "KmANS"), "scope"] == "local"
         assert table.loc[("R_ANS", "rmaxANS"), "value"] == MIXED["rmaxANS"]
@@ -219,8 +125,7 @@ class TestParameterRecognition:
         assert model.reaction_parameters["vPGI"][0] == "rmaxPGI"
         assert "vPGI_rmaxPGI" not in model.reaction_parameters["vPGI"]
 
-    def test_local_parameters_shared_by_name_get_the_reaction_prefix(self):
-        millard = load_kinetic_model(_model_path(MILLARD))
+    def test_local_parameters_shared_by_name_get_the_reaction_prefix(self, millard):
         assert "PGI_Vmax" in millard.reaction_parameters["PGI"]
         assert "XCH_ACE1_Vmax" in millard.reaction_parameters["XCH_ACE1"]
         vmax_ids = [p for params in millard.reaction_parameters.values() for p in params if p.endswith("_Vmax")]
@@ -228,68 +133,56 @@ class TestParameterRecognition:
 
 
 class TestSelectParameters:
-    def test_dict_selects_exactly_what_is_given(self, mixed_model_file):
-        loaded = load_kinetic_model(mixed_model_file)
-        selected = loaded.select_parameters({"R_ANS": ["rmaxANS"], "R_CS": ["CS"]})
-        assert dict(selected) == {"R_ANS": ["rmaxANS"], "R_CS": ["CS"]}
-        assert loaded.reac_params_factors is selected
+    @pytest.mark.parametrize("selection, expected", [
+        ({"R_ANS": ["rmaxANS"], "R_CS": ["CS"]}, {"R_ANS": ["rmaxANS"], "R_CS": ["CS"]}),  # exactly what is given
+        (r"^(rmax|Kcat|Kf|Vm)", {"R_ANS": ["rmaxANS"], "R_AKGDH": ["Kcat17AKGDH"], "R_PPS": ["VmfPPS"],
+                                 "R_ICDHyr": ["KfICDHyr"]}),                              # regex on the ids
+        (["CS", "Defaultmc"], {"R_AKGDH": ["Defaultmc"], "R_PPS": ["Defaultmc"], "R_CS": ["CS"]}),  # wherever used
+        (None, {}),                                                                       # clears the selection
+    ], ids=["dict", "regex", "list", "None"])
+    def test_selection(self, mixed, selection, expected):
+        mixed.select_parameters(["CS"])  # a previous selection is replaced
+        selected = mixed.select_parameters(selection)
+        assert dict(selected) == expected
+        assert mixed.reac_params_factors is selected
 
-    def test_regex_matches_parameter_ids(self, mixed_model_file):
-        loaded = load_kinetic_model(mixed_model_file, param_map=r"^(rmax|Kcat|Kf|Vm)")
-        assert dict(loaded.reac_params_factors) == {
-            "R_ANS": ["rmaxANS"], "R_AKGDH": ["Kcat17AKGDH"], "R_PPS": ["VmfPPS"], "R_ICDHyr": ["KfICDHyr"]}
+    @pytest.mark.parametrize("which, selection, message", [
+        ("mixed", {"R_CS": ["rmaxCS"]}, r"\['rmaxCS'\] not in the rate law of 'R_CS'"),
+        ("mixed", {"R_XYZ": ["CS"]}, "'R_XYZ' is not a reaction"),
+        ("mixed", ["maxG6PDH"], "not used by any rate law"),
+        ("model", {"vG6PDH": ["maxG6PDH"]}, "maxG6PDH"),
+    ], ids=["typo in a parameter", "unknown reaction", "unused name", "typo in Chassagnole"])
+    def test_typos_and_unknown_reactions_raise(self, request, which, selection, message):
+        with pytest.raises(ValueError, match=message):
+            request.getfixturevalue(which).select_parameters(selection)
 
-    def test_list_selects_each_parameter_wherever_it_is_used(self, mixed_model_file):
-        loaded = load_kinetic_model(mixed_model_file)
-        loaded.select_parameters(["CS", "Defaultmc"])
-        assert dict(loaded.reac_params_factors) == {
-            "R_AKGDH": ["Defaultmc"], "R_PPS": ["Defaultmc"], "R_CS": ["CS"]}
-
-    def test_typos_and_unknown_reactions_raise(self, mixed_model_file, model):
-        loaded = load_kinetic_model(mixed_model_file)
-        with pytest.raises(ValueError, match=r"\['rmaxCS'\] not in the rate law of 'R_CS'"):
-            loaded.select_parameters({"R_CS": ["rmaxCS"]})
-        with pytest.raises(ValueError, match="'R_XYZ' is not a reaction"):
-            loaded.select_parameters({"R_XYZ": ["CS"]})
-        with pytest.raises(ValueError, match="not used by any rate law"):
-            loaded.select_parameters(["maxG6PDH"])
-        with pytest.raises(ValueError, match="maxG6PDH"):
-            model.select_parameters({"vG6PDH": ["maxG6PDH"]})
-
-    def test_none_clears_the_selection(self, mixed_model_file):
-        loaded = load_kinetic_model(mixed_model_file, param_map=["CS"])
-        assert loaded.select_parameters(None) == OrderedDict()
-
-    def test_local_parameters_accept_both_spellings(self):
-        millard = load_kinetic_model(_model_path(MILLARD))
+    def test_local_parameters_accept_both_spellings(self, millard):
         assert dict(millard.select_parameters({"PGI": ["Vmax"]})) == {"PGI": ["PGI_Vmax"]}
         # a name shared by several reactions selects each reaction's own copy
         by_name = millard.select_parameters(["Vmax"])
         assert len(by_name) > 1 and all(params == [f"{r_id}_Vmax"] for r_id, params in by_name.items())
 
     def test_selected_factor_changes_only_its_own_reaction(self, mixed_model_file):
-        loaded = load_kinetic_model(mixed_model_file, param_map={"R_AKGDH": ["Defaultmc"]})
-        source = loaded.build_ode({"Defaultmc": 2})
+        mixed = load_kinetic_model(mixed_model_file, param_map={"R_AKGDH": ["Defaultmc"]})
+        source = mixed.build_ode({"Defaultmc": 2})
         akgdh = next(line for line in source.splitlines() if "r['R_AKGDH']" in line)
         pps = next(line for line in source.splitlines() if "r['R_PPS']" in line)
         assert "2 * p['Defaultmc']" in akgdh and "2 *" not in pps
 
     def test_knockout_of_a_plainly_named_parameter(self, mixed_model_file):
-        loaded = load_kinetic_model(mixed_model_file, param_map={"R_CS": ["CS"]})
-        result = kinetic_simulation(loaded, factors={"CS": 0.0}, time=10.0)
+        mixed = load_kinetic_model(mixed_model_file, param_map={"R_CS": ["CS"]})
+        result = kinetic_simulation(mixed, factors={"CS": 0.0}, time=10.0)
         assert result.get_steady_state_fluxes()["R_CS"] == 0
 
 
-class TestPiecewise:
-    def test_returns_first_value_whose_condition_holds(self):
-        assert _piecewise(1, True, 2, True, 3) == 1
-        assert _piecewise(1, False, 2, True, 3) == 2
-
-    def test_returns_otherwise_value(self):
-        assert _piecewise(1, False, 2, False, 3) == 3
-
-    def test_no_otherwise_defaults_to_zero(self):
-        assert _piecewise(1, False) == 0.0
+@pytest.mark.parametrize("args, value", [
+    ((1, True, 2, True, 3), 1),   # the first value whose condition holds
+    ((1, False, 2, True, 3), 2),
+    ((1, False, 2, False, 3), 3), # the otherwise value
+    ((1, False), 0.0),            # no otherwise value
+])
+def test_piecewise(args, value):
+    assert _piecewise(*args) == value
 
 
 # ---------------------------------------------------------------------------
@@ -356,16 +249,13 @@ class TestGetOde:
         model.get_ode(r_dict=doubled, params={"vPGI_rmaxPGI": 2 * value})(0.0, x0)
         assert doubled["vPGI"] == pytest.approx(2 * base["vPGI"])
 
-    def test_small_negative_concentrations_are_clamped(self, model):
+    @pytest.mark.parametrize("value, raises", [(-1e-12, False), (-1.0, True)],
+                             ids=["tiny negative is clamped", "significant negative raises"])
+    def test_negative_concentrations(self, model, value, raises):
         x0 = list(model.get_initial_concentrations())
-        x0[0] = -1e-12
-        model.get_ode(abstol=1e-9)(0.0, x0)  # must not raise
-
-    def test_significant_negative_concentration_raises(self, model):
-        x0 = list(model.get_initial_concentrations())
-        x0[0] = -1.0
-        with pytest.raises(ValueError):
-            model.get_ode()(0.0, x0)
+        x0[0] = value
+        with pytest.raises(ValueError) if raises else nullcontext():
+            model.get_ode(abstol=1e-9)(0.0, x0)
 
 
 # ---------------------------------------------------------------------------
@@ -401,31 +291,24 @@ class TestKineticSimulationProblem:
         assert result.get_fluxes_distribution()["vsersynth"] > wild_type.get_fluxes_distribution()["vsersynth"]
 
     def test_millard_wild_type(self):
-        millard = load_kinetic_model(_model_path(MILLARD), {"PGI": ["PGI_Vmax"]})
+        millard = load_kinetic_model(model_path(MILLARD), {"PGI": ["PGI_Vmax"]})
         result = KineticSimulationProblem(millard, tSteps=[0, 1e9], timeout=None).simulate()
         assert result.get_solver_status() == solverStatus.OPTIMAL
         assert "_ACE_OUT" in result.get_fluxes_distribution()
 
-    def test_simulate_with_flux_returns_time_course(self, model):
-        problem = KineticSimulationProblem(model, tSteps=[0, 1, 10], timeout=None)
-        result = problem.simulate_with_flux()
+    def test_simulate_with_flux_returns_time_courses(self, time_course_problem, model):
+        result = time_course_problem.simulate_with_flux(calc_flux=True)
         assert result.get_solver_status() == solverStatus.OPTIMAL
-        time_course = result.get_over_time_conc()
-        assert isinstance(time_course, pd.DataFrame)
-        assert list(time_course.index) == [0, 1, 10]
-        assert list(time_course.columns) == list(model.metabolites)
-
-    def test_simulate_with_flux_calculates_fluxes(self, model):
-        problem = KineticSimulationProblem(model, tSteps=[0, 1, 10], timeout=None)
-        result = problem.simulate_with_flux(calc_flux=True)
-        fluxes = result.get_over_time_flux()
+        concentrations, fluxes = result.get_over_time_conc(), result.get_over_time_flux()
+        assert isinstance(concentrations, pd.DataFrame)
+        assert list(concentrations.columns) == list(model.metabolites)
         assert list(fluxes.columns) == list(model.reactions)
-        assert list(fluxes.index) == [0, 1, 10]
+        assert list(concentrations.index) == list(fluxes.index) == [0, 1, 10]
         assert fluxes.index.name == "Time"
         assert fluxes["vsersynth"].iloc[-1] > 0
 
-    def test_calculated_fluxes_apply_the_override(self, model):
-        problem = KineticSimulationProblem(model, tSteps=[0, 1, 10], timeout=None)
+    def test_calculated_fluxes_apply_the_override(self, time_course_problem):
+        problem = time_course_problem
         wild_type = problem.simulate_with_flux(calc_flux=True).get_over_time_flux()
         knockout = problem.simulate_with_flux(OverrideKineticSimulProblem({"rmaxSerSynth": 0}), calc_flux=True)
         assert (knockout.get_over_time_flux()["vsersynth"] == 0).all()
@@ -444,29 +327,18 @@ class TestKineticSimulationProblem:
         assert pickle.loads(pickle.dumps(problem)).get_time_steps() == problem.get_time_steps()
 
 
-class TestMyKineticSolve:
-    def test_solver_failure_returns_error_status(self):
-        class ExplodingModel:
-            metabolites = OrderedDict([("a", None)])
+def _exploding_ode(t, x):
+    raise ValueError("boom")
 
-            def get_ode(self, r_dict=None, params=None, factors=None):
-                def f(t, x):
-                    raise ValueError("boom")
-                return f
 
-        status, rates, conc = _my_kinetic_solve(ExplodingModel(), None, {}, OrderedDict([("a", 1.0)]), [0, 1])
-        assert status == solverStatus.ERROR
-        assert rates == {} and conc == {}
-
-    def test_negative_solution_returns_error_status(self):
-        class DecayingModel:
-            metabolites = OrderedDict([("a", None)])
-
-            def get_ode(self, r_dict=None, params=None, factors=None):
-                return lambda t, x: [-1.0]  # constant decay drives 'a' negative
-
-        status, _, _ = _my_kinetic_solve(DecayingModel(), None, {}, OrderedDict([("a", 1.0)]), [0, 10])
-        assert status == solverStatus.ERROR
+@pytest.mark.parametrize("ode", [_exploding_ode, lambda t, x: [-1.0]],  # constant decay drives 'a' negative
+                         ids=["solver failure", "negative solution"])
+def test_my_kinetic_solve_errors_give_error_status(ode):
+    one_metabolite = SimpleNamespace(metabolites=OrderedDict([("a", None)]),
+                                     get_ode=lambda r_dict=None, params=None, factors=None: ode)
+    status, rates, conc = _my_kinetic_solve(one_metabolite, None, {}, OrderedDict([("a", 1.0)]), [0, 10])
+    assert status == solverStatus.ERROR
+    assert rates == {} and conc == {}
 
 
 # ---------------------------------------------------------------------------
@@ -501,7 +373,6 @@ def test_kinetic_imports_do_not_load_experimental_dependencies():
         "optimModels.simulation.simul_problems, optimModels.simulation.run;"
         "print([m for m in ('cobra', 'geckopy', 'optimModels.experimental') if m in sys.modules])"
     )
-    src = str(pathlib.Path(__file__).resolve().parents[1] / "src")
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True,
-                         env={**__import__("os").environ, "PYTHONPATH": src})
+                         env={**os.environ, "PYTHONPATH": str(SRC)})
     assert out.stdout.strip() == "[]"
