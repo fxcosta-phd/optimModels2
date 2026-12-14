@@ -4,6 +4,16 @@ Modified by Andre Fonseca to show over time concentrations and fluxes in simulat
 
 Refactored by Felipe Costa to work with most recent Python version (Currently 3.14+).
 
+## Scope
+
+optimModels focuses on the simulation and strain optimization of **kinetic models**
+(`load_kinetic_model`, `kinetic_simulation`, `kinetic_strain_optim`).
+
+Support for stoichiometric (CBM), GECKO and community models is kept in
+`optimModels.experimental`. It is **untested and has known bugs**. Old import
+paths for it still work but are deprecated; see [MIGRATION.md](MIGRATION.md) for
+how to update them.
+
 ## Installation
 
 ### Prerequisites

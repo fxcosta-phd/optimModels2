@@ -5,7 +5,7 @@ import optimModels
 from cobra.io import read_sbml_model
 from reframed.io.sbml import load_cbmodel
 from optimModels.utils.configurations import StoicConfigurations
-from optimModels.simulation.simul_problems import StoicSimulationProblem
+from optimModels.experimental.stoic.simulation import StoicSimulationProblem
 from optimModels.optimization.decoders import DecoderReacUnderOverExpression
 
 

@@ -1,5 +1,5 @@
-from optimModels.simulation.simul_problems import KineticSimulationProblem, StoicSimulationProblem
-from optimModels.simulation.override_simul_problem import OverrideKineticSimulProblem, OverrideStoicSimulProblem
+from optimModels.simulation.simul_problems import KineticSimulationProblem
+from optimModels.simulation.override_simul_problem import OverrideKineticSimulProblem
 
 
 def kinetic_simulation(model, parameters = None, factors = None, time = 1e9):

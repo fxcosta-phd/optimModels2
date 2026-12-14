@@ -1,3 +1,4 @@
+from optimModels._deprecation import moved_attributes
 from optimModels.utils.constantes import solverStatus
 
 class SimulationResult():
@@ -38,74 +39,6 @@ class SimulationResult():
         Gets the steady-state flux distribution {reactionId: fluxValue}.
         """
         return self.ssFluxesDistrib
-
-class StoicSimulationResult(SimulationResult):
-
-    def __getstate__(self):
-        state = self.__dict__.copy()
-        return state
-
-    def __setstate__(self, state):
-        self.__dict__.update(state)
-
-    def print(self):
-        print("Phenotype Simulation")
-        print("------------------------")
-        print("model id: " + self.modelId)
-        print("status: " + solverStatus.get_status_str(self.solverStatus))
-        print("fluxes: ")
-        for k, v in self.ssFluxesDistrib.items():
-            print("     " + k + " = " + str(v))
-
-        if self.overrideSimulProblem:
-            print("modifications:")
-            for k, v in self.overrideSimulProblem.get_modifications().items():
-                print("     " + k + " = " + str(v))
-        print("------------------------")
-
-class GeckoSimulationResult(SimulationResult):
-
-    def __init__(self, modelId, solverStatus, ssFluxesDistrib=None, protConcentrations=None,
-                 overrideSimulProblem=None):
-        super().__init__(modelId, solverStatus, ssFluxesDistrib, overrideSimulProblem)
-        self.protConcentrations = protConcentrations
-
-
-    def get_protein_concentrations(self):
-        """
-        Gets the protein concentrations in steady-state {proteinId: concentration value}.
-        """
-        return self.protConcentrations
-
-    def __getstate__(self):
-        state = self.__dict__.copy()
-        return state
-
-    def __setstate__(self, state):
-        self.__dict__.update(state)
-
-
-    def print(self):
-        print("Phenotype Simulation")
-        print("------------------------")
-        print("model id: " + self.modelId)
-        print("status: " + solverStatus.get_status_str(self.solverStatus))
-        print("fluxes: ")
-        for k,v in self.ssFluxesDistrib.items():
-            print("     " + k + " = " + str(v))
-
-        print("protein concentrations: ")
-        for k, v in self.protConcentrations.items():
-            print("     " + k + " = " + str(v))
-
-        if self.overrideSimulProblem:
-            print("modifications:")
-            for k,v in self.overrideSimulProblem.get_modifications().items():
-                print("     " + k + " = " + str(v))
-        print("------------------------")
-
-
-
 
 class kineticSimulationResult(SimulationResult):
     """ Represents the result of a dynamic metabolic model simulation on steady-state.
@@ -178,3 +111,10 @@ class kineticSimulationResult(SimulationResult):
             for k,v in self.overrideSimulProblem.get_modifications().items():
                 print("     " + k + " = " + str(v))
         print("------------------------")
+
+
+# Names that moved to optimModels.experimental keep working from here, with a DeprecationWarning.
+__getattr__ = moved_attributes(__name__, {
+    "StoicSimulationResult": "optimModels.experimental.stoic.simulation",
+    "GeckoSimulationResult": "optimModels.experimental.gecko.simulation",
+})

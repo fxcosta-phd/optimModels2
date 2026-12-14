@@ -3,8 +3,8 @@ from cobra.io import read_sbml_model
 from reframed.io.sbml import load_cbmodel
 from geckopy import GeckoModel
 from optimModels.optimization.evaluation_functions import build_evaluation_function
-from optimModels.simulation.simul_problems import GeckoSimulationProblem
-from optimModels.optimization.run import gecko_strain_optim
+from optimModels.experimental.gecko.simulation import GeckoSimulationProblem
+from optimModels.experimental.gecko.optimization import gecko_strain_optim
 from optimModels.utils.configurations import GeckoConfigurations
 
 

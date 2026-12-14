@@ -7,8 +7,8 @@ import pytest
 from reframed.io.sbml import load_cbmodel
 
 from optimModels.optimization.evaluation_functions import build_evaluation_function
-from optimModels.optimization.run import cbm_strain_optim
-from optimModels.simulation.simul_problems import StoicSimulationProblem
+from optimModels.experimental.stoic.optimization import cbm_strain_optim
+from optimModels.experimental.stoic.simulation import StoicSimulationProblem
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SBML_FILE = REPO_ROOT / "examples" / "models" / "Ec_iAF1260.xml"

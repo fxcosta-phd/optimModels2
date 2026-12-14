@@ -3,9 +3,9 @@ import geckopy
 import pandas as pd
 from geckopy import GeckoModel
 from cobra.io import read_sbml_model
-from optimModels.simulation.simul_problems import GeckoSimulationProblem
-from optimModels.optimization.decoders import DecoderProtUnderOverExpression
-from optimModels.simulation.override_simul_problem import OverrideStoicSimulProblem
+from optimModels.experimental.gecko.simulation import GeckoSimulationProblem
+from optimModels.experimental.gecko.decoders import DecoderProtUnderOverExpression
+from optimModels.experimental.stoic.simulation import OverrideStoicSimulProblem
 
 
 def convert_mmol_to_g(filename):

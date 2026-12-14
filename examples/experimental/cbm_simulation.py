@@ -1,9 +1,10 @@
 from optimModels.model.kineticModel import load_kinetic_model
 from reframed.cobra.simulation import FBA, pFBA
 from reframed.io.sbml import load_cbmodel
-from optimModels.simulation.simul_problems import StoicSimulationProblem, KineticSimulationProblem
+from optimModels.experimental.stoic.simulation import StoicSimulationProblem
+from optimModels.simulation.simul_problems import KineticSimulationProblem
 from optimModels.simulation.override_simul_problem import  OverrideKineticSimulProblem
-from optimModels.utils.utils import fix_exchange_reactions_model
+from optimModels.experimental.stoic.utils import fix_exchange_reactions_model
 
 ##################################################################################
 # File used to validate some of the results obtained in the optimization process #

@@ -1,9 +1,9 @@
 import pandas
 from geckopy import GeckoModel
-from optimModels.simulation.simul_problems import GeckoSimulationProblem
+from optimModels.experimental.gecko.simulation import GeckoSimulationProblem
 from optimModels.optimization.evaluation_functions import build_evaluation_function
-from optimModels.simulation.simul_problems import GeckoSimulationProblem
-from optimModels.optimization.run import gecko_strain_optim
+from optimModels.experimental.gecko.simulation import GeckoSimulationProblem
+from optimModels.experimental.gecko.optimization import gecko_strain_optim
 basePath = "C:/Users/sara/UMinho/Projects/DeCaF/Optimizations/"
 
 def essential_prot():

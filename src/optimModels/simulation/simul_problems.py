@@ -1,16 +1,13 @@
 import time
 from abc import ABCMeta, abstractmethod
 from collections import OrderedDict
-from reframed.cobra.simulation import FBA, ROOM, pFBA, lMOMA
-MOMA = lMOMA
-from reframed.solvers import solver_instance, set_default_solver
 import re
 from optimModels.utils.utils import MyPool
-from optimModels.simulation.simul_results import kineticSimulationResult, StoicSimulationResult, GeckoSimulationResult
+from optimModels._deprecation import moved_attributes
+from optimModels.simulation.simul_results import kineticSimulationResult
 from optimModels.simulation.solvers import odespySolver
-from optimModels.utils.configurations import KineticConfigurations, StoicConfigurations, SolverConfigurations, GeckoConfigurations
+from optimModels.utils.configurations import KineticConfigurations, SolverConfigurations
 from optimModels.utils.constantes import solverStatus
-from cobra.util.solver import linear_reaction_coefficients
 import pandas as pd
 
 try:
@@ -48,286 +45,6 @@ class SimulationProblem:
 
     def get_method(self):
         return self.method
-
-class GeckoSimulationProblem(SimulationProblem):
-    """
-    This class contains all required information to perform a simulation of a Gecko metabolic model.
-    """
-
-    def __init__(self, model, objective=None, constraints=None, solverId=StoicConfigurations.SOLVER):
-        """
-        Create an instance of GeckoSimulProblem.
-
-        Args:
-            model (GeckoModel): Metabolic model
-            objective: Objective coefficients (optional)
-            constraints: Environmental conditions  or additional constraints (optional)
-            solverId (str): Solver id ("cplex", "glpk", "gurobi")
-        """
-        if objective:
-            model.objective = next(iter(objective.keys())) # only the first reac id will be set as objective function with coefficient 1
-            self.objective = objective
-        else:
-            (reac, coef)  = next(iter(linear_reaction_coefficients(model).items()))
-            self.objective = {reac.id:coef}
-        model.solver = solverId
-        if constraints:
-            for rId in list(constraints.keys()):
-                reac = model.reactions.get_by_id(rId)
-                reac.bounds(constraints.get(rId)[0], constraints.get(rId)[1])
-        self.constraints = constraints
-
-        #scale the model
-        for r in model.reactions:
-            r.lower_bound = r.lower_bound * GeckoConfigurations.SCALE_CONSTANT
-            r.upper_bound = r.upper_bound * GeckoConfigurations.SCALE_CONSTANT
-
-        super().__init__(model, solverId, "gecko")
-
-    def __getstate__(self):
-        state = self.__dict__.copy()
-        return state
-
-    def __setstate__(self, state):
-        self.__dict__.update(state)
-
-    def get_drains(self):
-        reacs= [r.id for r in self.model.exchanges]
-        return reacs
-
-    def get_uptake_reactions(self):
-        drains= self.model.exchanges
-        reacs =[r.id for r in drains if r.reversibility or
-                (r.lower_bound <0 and len(r.reactants)>0) or
-                (r.upper_bound >0  and len(r.products) >0)]
-        return reacs
-
-    def get_internal_reactions(self):
-        l1 = [r.id for r in self.model.reactions]
-        l2 = [r.id for r in self.model.exchanges]
-        reacs = set(l1) - set(l2)
-        return list(reacs)
-
-    def get_reactions_ids(self):
-        reacs = [r.id for r in self.model.reactions]
-        return reacs
-
-    def get_bounds(self, rId):
-        lb = self.model.reactions.get_by_id(rId).lower_bound / GeckoConfigurations.SCALE_CONSTANT
-        ub = self.model.reactions.get_by_id(rId).upper_bound / GeckoConfigurations.SCALE_CONSTANT
-        return lb,ub
-
-    def get_constraints_reacs(self):
-        return self.constraints.keys()
-
-    def set_objective_function(self, objective):
-        self.objective = objective
-
-    def find_essential_proteins(self):
-        proteins = self.model.proteins
-        essential = []
-        with self.model as m:
-            # for each protein check the essentially
-            for p in proteins:
-                r = m.reactions.get_by_id("draw_prot_" + p)
-                lb = r.lower_bound
-                ub = r.upper_bound
-                r.lower_bound = 0
-                r.upper_bound = 0
-                res = m.optimize()
-                r.lower_bound = lb
-                r.upper_bound = ub
-                if res.objective == 0:
-                    essential.append(p)
-        return essential
-
-    def simulate(self, overrideSimulProblem=None):
-        """
-        This method performs the phenotype simulation of the GeckoModel with the modifications present in the overrideSimulProblem.
-        Args:
-            overrideProblem (overrideStoicSimulProblem): override simulation Problem
-
-        Returns:
-            GeckoSimulationResult: Returns an object with the steady-state flux distribution, protein concentrations and solver status.
-        """
-
-        new_constraints = OrderedDict()
-        if overrideSimulProblem is not None:
-            new_constraints = overrideSimulProblem.get_modifications()
-
-        if self.constraints is not None:
-            new_constraints.update(self.constraints)
-
-        with self.model:
-            for rId in list(self.constraints.keys()):
-                reac = self.model.reactions.get_by_id(rId)
-                reac.bounds = (self.constraints.get(rId)[0] * GeckoConfigurations.SCALE_CONSTANT, self.constraints.get(rId)[1]* GeckoConfigurations.SCALE_CONSTANT)
-            solution = self.model.optimize()
-        # print("simulation time ", time)
-        status = solverStatus.UNKNOWN
-
-        if solution.status == "optimal":
-            status = solverStatus.OPTIMAL
-
-        fluxDist = solution.fluxes
-
-        fluxes, prots = {},{}
-        for k,v in fluxDist.items():
-            if k.startswith("draw_prot_"):
-                prots[k[10:]]= v / GeckoConfigurations.SCALE_CONSTANT
-            else:
-                fluxes[k] = v / GeckoConfigurations.SCALE_CONSTANT
-
-        return GeckoSimulationResult(self.model.id, solverStatus=status, ssFluxesDistrib=fluxes,
-                                          protConcentrations=prots, overrideSimulProblem=overrideSimulProblem)
-
-
-class StoicSimulationProblem(SimulationProblem):
-    """
-        This class contains all required information to perform a simulation of a stoichiometric metabolic model.
-    """
-
-    def __init__(self, model, objective=None, minimize=False, constraints=None, solverId=StoicConfigurations.SOLVER,
-                 method=StoicConfigurations.SOLVER_METHOD,  withCobraPy = False):
-        """
-        Create a StoicSimulationProblem instance.
-        Args:
-            model (CBModel): Stoichiometric metabolic model
-            objective (dict): Objective coefficients (optional)
-            minimize (bool): Minimize objective function (False by default)
-            constraints (dict): Environmental conditions or additional constraints (optional)
-            solverId (str): Solver id ("cplex" or "gurobi")
-            method (str): Simulation method ("FBA", "pFBA", "MOMA", "lMOMA" and "ROOM")
-            withCobraPy (bool): Solve the problem using CobraPy package (default false)
-        """
-        self.withCobraPy= withCobraPy
-        if self.withCobraPy:
-            if objective:
-                model.objective = next(iter(objective.keys())) # only the first reac id will be set as objective function with coefficient 1
-            # set the objective reaction in simulation problem obj
-            (reac, coef)  = next(iter(linear_reaction_coefficients(model).items()))
-            self.objective = {reac.id:coef}
-            model.solver = solverId
-            if constraints:
-                for rId in list(constraints.keys()):
-                    reac = model.reactions.get_by_id(rId)
-                    reac.bounds(constraints.get(rId)[0], constraints.get(rId)[1])
-        else:
-            set_default_solver(solverId)
-            #self.solver = solver_instance(model)
-            self.constraints = constraints
-            self.objective = objective
-        self.minimize = minimize
-        super().__init__(model, solverId, method)
-
-    def __getstate__(self):
-        state = self.__dict__.copy()
-        return state
-
-    def __setstate__(self, state):
-        self.__dict__.update(state)
-
-    def get_drains(self):
-        if self.withCobraPy:
-            reacs = [r.id for r in self.model.exchanges]
-        else:
-            reacs= list(self.model.get_exchange_reactions())
-        return reacs
-
-    def get_uptake_reactions(self):
-        if self.withCobraPy:
-            drains = self.model.exchanges
-            reacs = [r.id for r in drains if r.reversibility or
-                     (r.lower_bound < 0 and len(r.reactants) > 0) or
-                     (r.upper_bound > 0 and len(r.products) > 0)]
-        else:
-            drains = list(self.model.get_exchange_reactions())
-
-            reacs = [r for r in drains if self.model.reactions[r].reversible or
-                     ((self.model.reactions[r].lb is None or self.model.reactions[r].lb<0 )and len(self.model.reactions[r].get_substrates())>0)or
-                     ((self.model.reactions[r].ub is None or self.model.reactions[r].ub> 0 )and len(self.model.reactions[r].get_products()))>0]
-        return reacs
-
-    def get_internal_reactions(self):
-        if self.withCobraPy:
-            l1 = [r.id for r in self.model.reactions]
-            l2 = [r.id for r in self.model.exchanges]
-            reacs = set(l1) - set(l2)
-        else:
-            reacs= set(self.model.reactions.keys()) - set(self.model.get_exchange_reactions(include_sink=True))
-        return list(reacs)
-
-    def get_reactions_ids(self):
-        if self.withCobraPy:
-            reacs = [r.id for r in self.model.reactions]
-        else:
-            reacs= self.model.reactions.keys()
-        return reacs
-
-    def get_bounds(self, rId):
-        if self.withCobraPy:
-            return self.model.reactions.get_by_id(rId).lower_bound,self.model.reactions.get_by_id(rId).upper_bound
-        else:
-            return self.model.get_flux_bounds(rId)
-
-    def get_constraints_reacs(self):
-        return self.constraints.keys()
-
-    def set_objective_function (self, objective):
-        self.objective = objective
-
-    def find_essential_drains(self):
-        drains = self.get_drains()
-        if self.constraints:
-            constraints = {d:(StoicConfigurations.DEFAULT_LB, StoicConfigurations.DEFAULT_UB) for d in drains if d not in self.constraints.keys()}
-        else:
-            constraints = {d: (StoicConfigurations.DEFAULT_LB, StoicConfigurations.DEFAULT_UB) for d in drains}
-        solution = FBA(self.model, objective=self.objective, minimize=self.minimize, constraints=constraints)
-
-        # #which objective reactions has flux when drains are all open
-        hasFlux = []
-        for rId in self.objective.keys():
-            if solution.values[rId] > 0:
-                hasFlux.append(rId)
-
-        # close each drain and check if the objective reactions have flux
-        essential = []
-        for d in drains:
-            constraints[d] = (0,StoicConfigurations.DEFAULT_UB)
-            solution = FBA(self.model, objective=self.objective, minimize=self.minimize, constraints=constraints)
-            if (solution.values is None or any([solution.values[rId]==0 for rId in hasFlux])):
-                essential.append(d)
-            constraints[d] = (StoicConfigurations.DEFAULT_LB, StoicConfigurations.DEFAULT_UB)
-
-        return essential
-
-    def simulate(self, overrideSimulProblem=None):
-        """
-        This method perform the phenotype simulation of the stoichiometric model, using the solver method and applying
-        the modifications present in the instance of overrideSimulProblem.
-
-        Args:
-            overrideProblem (OverrideStoicSimulProblem): Modification over the stoichiometric model and the default constraints.
-
-        Returns:
-            StoicSimulationResult: Returns an object with the steady-state flux distribution, solver status, etc..
-        """
-        new_constraints = OrderedDict()
-        if overrideSimulProblem is not None:
-            new_constraints = overrideSimulProblem.get_modifications()
-
-        if self.constraints is not None:
-            new_constraints.update(self.constraints)
-
-        if self.withCobraPy:
-            status, fluxDist = _run_stoic_simulation_with_cobra(self.model,
-                                                                constraints=new_constraints)
-        else:
-            status, fluxDist = _run_stoic_simulation(self.model, objective=self.objective, minimize=self.minimize,
-                                                     constraints=new_constraints, method=self.method)
-        return StoicSimulationResult(self.model.id, solverStatus=status, ssFluxesDistrib=fluxDist,
-                                     overrideSimulProblem=overrideSimulProblem)
-
 
 class KineticSimulationProblem(SimulationProblem):
     """
@@ -532,29 +249,6 @@ class KineticSimulationProblem(SimulationProblem):
                                        overrideSimulProblem=overrideSimulProblem)
 
 ## auxiliary functions
-def _run_stoic_simulation(model, objective, minimize, constraints, method):
-    if method == 'FBA':
-        solution = FBA(model, objective=objective, minimize=minimize, constraints=constraints)
-    elif method == 'pFBA':
-        solution = pFBA(model, objective=objective, minimize=minimize, constraints=constraints)
-    else:
-        raise Exception(
-            "Unknown method to perform the simulation.")
-    return solution.status, solution.values
-
-
-def _run_stoic_simulation_with_cobra(model, constraints):
-    with model:
-        for rId in list(constraints.keys()):
-            reac = model.reactions.get_by_id(rId)
-            reac.bounds=(constraints.get(rId)[0], constraints.get(rId)[1])
-        solution = model.optimize()
-    #print("simulation time ", time)
-    status = solverStatus.UNKNOWN
-    if solution.status == "optimal":
-        status = solverStatus.OPTIMAL
-    return status, solution.fluxes
-
 def _my_kinetic_solve_with_flux(model, finalParameters, finalFactors, initialConc, timePoints):
     """
     Private function: auxiliary function required to avoid the pickling the solver.solve function
@@ -616,3 +310,10 @@ def _my_kinetic_solve(model, finalParameters, finalFactors, initialConc, timePoi
                        v < SolverConfigurations.ABSOLUTE_TOL and v > - SolverConfigurations.ABSOLUTE_TOL})
     conc = OrderedDict(zip(model.metabolites.keys(), X[-1]))
     return solverStatus.OPTIMAL, finalRates, conc
+
+
+# Names that moved to optimModels.experimental keep working from here, with a DeprecationWarning.
+__getattr__ = moved_attributes(__name__, {
+    "StoicSimulationProblem": "optimModels.experimental.stoic.simulation",
+    "GeckoSimulationProblem": "optimModels.experimental.gecko.simulation",
+})

@@ -2,10 +2,10 @@ import os
 import optimModels
 from reframed import load_cbmodel
 from optimModels.utils.constantes import optimType
-from optimModels.optimization.run import cbm_strain_optim
+from optimModels.experimental.stoic.optimization import cbm_strain_optim
 
 from optimModels.utils.configurations import StoicConfigurations
-from optimModels.simulation.simul_problems import StoicSimulationProblem
+from optimModels.experimental.stoic.simulation import StoicSimulationProblem
 from optimModels.optimization.evaluation_functions import build_evaluation_function
 
 import cobra

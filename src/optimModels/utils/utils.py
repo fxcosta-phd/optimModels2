@@ -2,28 +2,7 @@ from collections import OrderedDict
 
 import  multiprocessing.pool
 
-def fix_exchange_reactions_model(model):
-    '''
-    Convert the exchange reactions for the uptake reactions have negative fluxes and excretion reactions have positive fluxes.
-    Args:
-        model: Metabolic model
-
-    Returns: a new copy of model where all exchange reactions are in the format " A <---> "
-
-    '''
-    newModel = model.copy();
-    exchange = model.get_exchange_reactions(include_sink=True)
-    for rId in exchange:
-        reac = model.reactions[rId]
-        if len(reac.get_products())>0:
-            new_lb = -1 * reac.ub if reac.ub is not None else None
-            new_ub = -1 * reac.lb if reac.lb is not None else None
-            newModel.reactions[rId].lb = new_lb if new_lb !=0 else 0
-            newModel.reactions[rId].ub = new_ub if new_ub !=0 else 0
-
-            for m_id, coeff in reac.stoichiometry.items():
-                newModel.reactions[rId].stoichiometry[m_id] = -1*coeff
-    return newModel
+from optimModels._deprecation import moved_attributes
 
 class MyTree:
     """Class to implement a generic tree."""
@@ -86,3 +65,9 @@ class MyPool(multiprocessing.pool.Pool):
     because the latter is only a wrapper function, not a proper class.
     """
     Process = NoDaemonProcess
+
+
+# Names that moved to optimModels.experimental keep working from here, with a DeprecationWarning.
+__getattr__ = moved_attributes(__name__, {
+    "fix_exchange_reactions_model": "optimModels.experimental.stoic.utils",
+})

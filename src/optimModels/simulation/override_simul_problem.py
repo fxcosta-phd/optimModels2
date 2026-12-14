@@ -1,6 +1,8 @@
 from abc import ABCMeta, abstractmethod
 from collections import OrderedDict
 
+from optimModels._deprecation import moved_attributes
+
 class OverrideSimulationProblem:
     __metaclass__ = ABCMeta
 
@@ -11,46 +13,6 @@ class OverrideSimulationProblem:
     @abstractmethod
     def simplify_modifications(self, simulationProblem, objFunction, fitness):
         pass
-
-class OverrideStoicSimulProblem(OverrideSimulationProblem):
-    """
-    This class contains the modifications that will be made to the stoichiometric model in the simulation process.
-    """
-
-    def __init__(self, constraints={}):
-        """
-        Create an instance of override stoichiometric simulation problem.
-        Args:
-            constraints (dict): Dictionary with the new constraints to be applied in the simulation ("reac_id": (LB, UB)).
-        """
-        self.constraints = constraints
-
-    def get_modifications(self):
-        return self.constraints
-
-
-    def simplify_modifications(self, simulationProblem, objFunction, fitness):
-        """
-        Simplify the constraints to be applied in the simulation. Constraints that not influence the fitness value will
-        be removed.
-
-        Args:
-            simulationProblem: simulation problem instance
-            objFunction: function to calculate the fitness
-            fitness: reference fitness
-
-        """
-        constraintsOrig = self.constraints.copy()
-        for k in constraintsOrig.keys():
-            del self.constraints[k]
-            try:
-                res = simulationProblem.simulate(self)
-                newFitness = objFunction.get_fitness(res)
-            except Exception:
-                newFitness = -1.0
-            if round(fitness, 12) != round(newFitness, 12):
-                self.constraints[k] = constraintsOrig[k]
-
 
 class OverrideKineticSimulProblem(OverrideSimulationProblem):
     """
@@ -73,3 +35,7 @@ class OverrideKineticSimulProblem(OverrideSimulationProblem):
         self.factors = values
 
 
+# Names that moved to optimModels.experimental keep working from here, with a DeprecationWarning.
+__getattr__ = moved_attributes(__name__, {
+    "OverrideStoicSimulProblem": "optimModels.experimental.stoic.simulation",
+})

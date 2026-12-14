@@ -1,11 +1,11 @@
 from cobra.io import read_sbml_model
 from reframed.io.sbml import load_cbmodel
 from optimModels.optimization.evaluation_functions import build_evaluation_function
-from optimModels.simulation.simul_problems import StoicSimulationProblem
-from optimModels.optimization.run import cbm_strain_optim
+from optimModels.experimental.stoic.simulation import StoicSimulationProblem
+from optimModels.experimental.stoic.optimization import cbm_strain_optim
 from optimModels.utils.constantes import optimType
 from optimModels.utils.configurations import StoicConfigurations
-from optimModels.utils.utils import fix_exchange_reactions_model
+from optimModels.experimental.stoic.utils import fix_exchange_reactions_model
 
 basePath = "C:/Users/sara/UMinho/Projects/DeCaF/Optimizations/"
 LEVELS = [1e-3, 1e-2, 1e-1, 0.5, 1, 5, 10, 50, 1e2, 5e2, 1e3, 1e4]

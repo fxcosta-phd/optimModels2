@@ -1,8 +1,8 @@
 import os
 import optimModels
 from reframed import load_cbmodel
-from optimModels.comm_optim.CModel import CModel
-from optimModels.comm_optim.ea_setup import change_config
+from optimModels.experimental.community.CModel import CModel
+from optimModels.experimental.community.ea_setup import change_config
 
 
 def create_options(first = "random", new = "tourn", **kwargs):
