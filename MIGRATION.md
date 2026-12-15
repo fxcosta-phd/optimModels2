@@ -160,6 +160,61 @@ parameters in numerators, such as every vMax, were correct before.
 SBML function definitions are now expanded when the model is loaded. Before, a rate law that
 called one failed during simulation with `NameError`.
 
+## Negative concentrations and failed candidates
+
+Three changes to how a simulation is judged, and how a failed candidate is scored.
+
+### Tolerances are no longer shared across dimensions
+
+`SolverConfigurations` reused two settings for quantities of different kinds. `RELATIVE_TOL`,
+a dimensionless relative tolerance, was also compared directly against a concentration, and
+`ABSOLUTE_TOL`, calibrated against concentrations, was also used to zero out reaction rates.
+They are now separate:
+
+| Setting | Compared against |
+| --- | --- |
+| `ABSOLUTE_TOL`, `RELATIVE_TOL` | the integrator's error control only (`atol`, `rtol`) |
+| `NEGATIVE_CONCENTRATION_SLACK` | how far past the solver's error budget a concentration may dip |
+| `RATE_ZERO_TOL` | reaction rates reported as 0 |
+
+If you had tuned `ABSOLUTE_TOL` to change which rates get zeroed, set `RATE_ZERO_TOL` instead.
+If you had raised `RELATIVE_TOL` to stop candidates being rejected for tiny negative
+concentrations, you no longer need to: the cutoff now scales with each species.
+
+### A negative concentration is judged on the species' own scale
+
+A fixed cutoff cannot say whether `-1.3e-9` is noise: that depends on how large the species
+is, and on whether the model is written in mM or M. The test is now whether a value falls
+outside the error the integrator itself was allowed, `ABSOLUTE_TOL + RELATIVE_TOL * scale`,
+where `scale` is the largest magnitude that species reaches (or its initial value), widened
+by `NEGATIVE_CONCENTRATION_SLACK` to allow for error accumulated over the trajectory.
+
+Relatedly, `KineticModel.get_ode()` no longer raises on a negative concentration, and its
+`abstol` argument is deprecated and ignored. An adaptive solver evaluates the right-hand side
+at trial states it may then reject, so a negative value seen there says nothing about the
+solution returned; the right-hand side now clamps to 0 and the verdict is taken once the
+solver has accepted a trajectory.
+
+```python
+# before: raised ValueError from inside the integration
+model.get_ode(abstol=1e-9)
+
+# after: no tolerance argument, never raises
+model.get_ode()
+```
+
+### A candidate that could not be evaluated now scores `-inf`
+
+The evaluator gave `-1.0` to a candidate whose simulation raised, did not reach optimality,
+or produced a `NaN` fitness. That is a magic number unrelated to the objective's range: a
+target flux is legitimately negative when a reversible reaction runs backwards, so a real
+candidate at `-2.0` ranked *below* one that never simulated at all. Failures now get
+`optimModels.utils.constantes.FAILED_FITNESS`, which is `float("-inf")` and loses to every
+real fitness whatever the objective.
+
+Result files written by `resultFile=` therefore contain `-inf` rather than `-1.0` for failed
+candidates. `float()` parses it back, so `observers.load_population` is unaffected.
+
 ## Known issues in the experimental code
 
 These problems were found while reviewing the code and were left as they are:

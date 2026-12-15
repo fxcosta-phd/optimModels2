@@ -2,7 +2,7 @@
 import math
 import logging
 import time
-from optimModels.utils.constantes import solverStatus
+from optimModels.utils.constantes import FAILED_FITNESS, solverStatus
 from optimModels.utils.utils import MyPool
 
 try:
@@ -19,7 +19,9 @@ def evaluator(candidates, args):
         args (dict): A dictionary of keyword arguments
 
     Returns:
-        list of floats: a list of fitness values
+        list of floats: a list of fitness values. A candidate whose simulation failed, was not
+        solved to optimality, or produced a NaN fitness is given FAILED_FITNESS, which ranks
+        below every real fitness value.
     """
 
     config = args["configuration"]
@@ -29,13 +31,13 @@ def evaluator(candidates, args):
     for candidate in candidates:
         overrideProblem = decoder.get_override_simul_problem(candidate, simulProblem)
 
-        fitInd = -1.0
+        fitInd = FAILED_FITNESS
         try:
             res = simulProblem.simulate(overrideProblem)
             if res.get_solver_status() == solverStatus.OPTIMAL or res.get_solver_status() == solverStatus.SUBOPTIMAL:
                 fitInd = config.get_evaluation_function().get_fitness(res, candidate)
                 if math.isnan(fitInd):
-                    fitInd = -1.0
+                    fitInd = FAILED_FITNESS
         except Exception as error:
             print ("Oops! Solver problems.  ", error)
             logging.getLogger('optimModels').warning( "Oops! Solver problems." + str(error))

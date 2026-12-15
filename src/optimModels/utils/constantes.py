@@ -1,3 +1,11 @@
+#: Fitness given to a candidate whose simulation could not be evaluated: it failed, it was
+#: not merely bad. Negative infinity rather than a magic number, so that it loses against
+#: every real fitness whatever the objective's range -- a target flux may legitimately be
+#: negative when a reversible reaction runs backwards, and such a candidate must still
+#: outrank one that never simulated.
+FAILED_FITNESS = float("-inf")
+
+
 class optimType:
     REACTION_KO = 1
     REACTION_UO = 2

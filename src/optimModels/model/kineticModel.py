@@ -7,6 +7,8 @@ import re
 import libsbml
 from reframed.core.model import Compartment, Metabolite, Model, Reaction
 
+from optimModels._deprecation import warn_deprecated
+
 
 def load_kinetic_model(filename, param_map=None):
     """
@@ -346,7 +348,7 @@ class KineticModel(Model):
             + "    return dxdt\n"
         )
 
-    def get_ode(self, r_dict=None, params=None, factors=None, abstol=1e-9):
+    def get_ode(self, r_dict=None, params=None, factors=None, abstol=None):
         """
         Compile and return a callable `f(t, x)` for numerical ODE integration.
 
@@ -354,11 +356,20 @@ class KineticModel(Model):
             r_dict (dict | None): Optional dictionary populated with reaction rates at each step.
             params (dict | None): Parameter overrides {param_id: new_value}.
             factors (dict | None): Scaling factors for parameters or enzyme species.
-            abstol (float): Tolerance below which small negative concentrations are clamped to 0.
+            abstol: Deprecated and ignored. Negative values are always clamped to 0 now;
+                whether a solution is physically valid is decided on the accepted trajectory
+                (see optimModels.simulation.simul_problems), not here.
 
         Returns:
             Callable[[float, Sequence[float]], list[float]]
         """
+        if abstol is not None:
+            warn_deprecated(
+                "The 'abstol' argument of KineticModel.get_ode() is deprecated and ignored. "
+                "The right-hand side now clamps negative concentrations to 0 unconditionally, "
+                "and a trajectory is judged once the solver has accepted it. See MIGRATION.md."
+            )
+
         p = self.merge_constants()
         v = self.variable_params.copy()
         r = r_dict if r_dict is not None else {}
@@ -372,15 +383,11 @@ class KineticModel(Model):
         compiled_ode = local_ns["ode_func"]
 
         def f(t, x):
-            x_clean = list(x)
-            for idx, val in enumerate(x_clean):
-                if val < 0.0:
-                    if val >= -abstol:
-                        x_clean[idx] = 0.0
-                    else:
-                        raise ValueError(
-                            f"Significant negative concentration ({val}) encountered at index {idx}."
-                        )
+            # An adaptive solver evaluates the right-hand side at trial states that it may
+            # then reject, so a negative value seen here says nothing about the solution it
+            # returns. Clamp, to keep the rate laws evaluable (roots and logs of negatives),
+            # and leave the verdict to whoever inspects the accepted trajectory.
+            x_clean = [val if val > 0.0 else 0.0 for val in x]
             return compiled_ode(t, x_clean, r, p, v)
 
         return f

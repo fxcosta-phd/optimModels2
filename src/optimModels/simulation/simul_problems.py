@@ -7,6 +7,7 @@ from optimModels.simulation.simul_results import kineticSimulationResult
 from optimModels.simulation.solvers import odespySolver
 from optimModels.utils.configurations import KineticConfigurations, SolverConfigurations
 from optimModels.utils.constantes import solverStatus
+import numpy as np
 import pandas as pd
 
 try:
@@ -205,6 +206,41 @@ class KineticSimulationProblem(SimulationProblem):
                                        overrideSimulProblem=overrideSimulProblem)
 
 ## auxiliary functions
+def _trajectory_goes_negative(X, initialConc):
+    """
+    True when a trajectory dips below zero by more than integration error explains.
+
+    The integrator controls the error of species i to ``ABSOLUTE_TOL + RELATIVE_TOL * |x_i|``,
+    so a negative value inside that budget carries no information: it is rounding noise of
+    the same size as the answer's own uncertainty. One absolute cutoff for every species
+    cannot express that, because the budget scales with each species' own magnitude -- the
+    metabolites of a single model routinely span orders of magnitude, and the same model
+    written in M rather than mM would shift every bound by 1000.
+
+    The reference scale of a species is the largest magnitude it reaches, or its initial
+    value, whichever is bigger; a species that merely passes near zero keeps the budget it
+    earns from the rest of its trajectory.
+
+    Args:
+        X (array-like): Trajectory, one row per time point and one column per species.
+        initialConc (dict): Initial concentration of each species, in column order.
+
+    Returns:
+        bool: True when some value is negative beyond the tolerated budget.
+    """
+    X = np.asarray(X, dtype=float)
+    if X.ndim != 2 or X.size == 0:
+        return False
+    scale = np.abs(X).max(axis=0)
+    initial = np.abs(np.asarray(list(initialConc.values()), dtype=float)) if initialConc else None
+    if initial is not None and initial.shape == scale.shape:
+        scale = np.maximum(scale, initial)
+    budget = SolverConfigurations.NEGATIVE_CONCENTRATION_SLACK * (
+        SolverConfigurations.ABSOLUTE_TOL + SolverConfigurations.RELATIVE_TOL * scale
+    )
+    return bool((X < -budget).any())
+
+
 def _my_kinetic_solve_with_flux(model, finalParameters, finalFactors, initialConc, timePoints):
     """
     Private function: auxiliary function required to avoid the pickling the solver.solve function
@@ -218,19 +254,17 @@ def _my_kinetic_solve_with_flux(model, finalParameters, finalFactors, initialCon
     solver.set_initial_condition(list(initialConc.values()))
     try:
         X, t = solver.solve(timePoints)
-        #if solver returns a solution where any concentration is negative
-        for c  in X[:]:
-            for k in c:
-                if k < -1*SolverConfigurations.RELATIVE_TOL:
-                    return solverStatus.ERROR, {}, {}, []
+        # reject a solution that goes negative by more than integration error explains
+        if _trajectory_goes_negative(X, initialConc):
+            return solverStatus.ERROR, {}, {}, []
 
     except Exception:
         print("Error on solver!!!")
         return solverStatus.ERROR,{}, {}, []
 
-    # values below solver precision will be set to 0
-    finalRates.update({k: 0 for k, v in finalRates.items() if
-                       v < SolverConfigurations.ABSOLUTE_TOL and v > - SolverConfigurations.ABSOLUTE_TOL})
+    # rates below reporting precision are reported as 0
+    finalRates.update({k: 0 for k, v in finalRates.items()
+                       if abs(v) < SolverConfigurations.RATE_ZERO_TOL})
     final_conc = OrderedDict(zip(model.metabolites.keys(), X[-1]))
     rez = [[X[j][i] for j in range(len(X))] for i in range(len(X[0]))] 
     concentrations = OrderedDict(zip(model.metabolites.keys(), rez))
@@ -251,19 +285,17 @@ def _my_kinetic_solve(model, finalParameters, finalFactors, initialConc, timePoi
     solver.set_initial_condition(list(initialConc.values()))
     try:
         X, t = solver.solve(timePoints)
-        #if solver returns a solution where any concentration is negative
-        for c  in X[:]:
-            for k in c:
-                if k < -1*SolverConfigurations.RELATIVE_TOL:
-                    return solverStatus.ERROR, {}, {}
+        # reject a solution that goes negative by more than integration error explains
+        if _trajectory_goes_negative(X, initialConc):
+            return solverStatus.ERROR, {}, {}
 
     except Exception:
         print("Error on solver!!!")
         return solverStatus.ERROR,{}, {}
 
-    # values below solver precision will be set to 0
-    finalRates.update({k: 0 for k, v in finalRates.items() if
-                       v < SolverConfigurations.ABSOLUTE_TOL and v > - SolverConfigurations.ABSOLUTE_TOL})
+    # rates below reporting precision are reported as 0
+    finalRates.update({k: 0 for k, v in finalRates.items()
+                       if abs(v) < SolverConfigurations.RATE_ZERO_TOL})
     conc = OrderedDict(zip(model.metabolites.keys(), X[-1]))
     return solverStatus.OPTIMAL, finalRates, conc
 

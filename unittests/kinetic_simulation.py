@@ -9,7 +9,6 @@ import os
 import subprocess
 import sys
 from collections import OrderedDict
-from contextlib import nullcontext
 from types import SimpleNamespace
 
 import pandas as pd
@@ -18,7 +17,12 @@ import pytest
 from optimModels.model.kineticModel import KineticModel, _piecewise, load_kinetic_model
 from optimModels.simulation.override_simul_problem import OverrideKineticSimulProblem
 from optimModels.simulation.run import kinetic_simulation
-from optimModels.simulation.simul_problems import KineticSimulationProblem, _my_kinetic_solve
+from optimModels.simulation.simul_problems import (
+    KineticSimulationProblem,
+    _my_kinetic_solve,
+    _trajectory_goes_negative,
+)
+from optimModels.utils.configurations import SolverConfigurations
 from optimModels.utils.constantes import solverStatus
 from unittests.test_utils import CHASSAGNOLE, MILLARD, MIXED, MODELS, mixed_steady_state, model_path
 
@@ -277,13 +281,19 @@ class TestGetOde:
         model.get_ode(r_dict=doubled, params={"vPGI_rmaxPGI": 2 * value})(0.0, x0)
         assert doubled["vPGI"] == pytest.approx(2 * base["vPGI"])
 
-    @pytest.mark.parametrize("value, raises", [(-1e-12, False), (-1.0, True)],
-                             ids=["tiny negative is clamped", "significant negative raises"])
-    def test_negative_concentrations(self, model, value, raises):
+    @pytest.mark.parametrize("value", [-1e-12, -1.0],
+                             ids=["tiny negative", "large negative"])
+    def test_negative_concentrations_are_clamped_not_rejected(self, model, value):
+        """The RHS is evaluated at trial states the solver may reject, so it must never raise."""
         x0 = list(model.get_initial_concentrations())
         x0[0] = value
-        with pytest.raises(ValueError) if raises else nullcontext():
-            model.get_ode(abstol=1e-9)(0.0, x0)
+        clamped = list(x0)
+        clamped[0] = 0.0
+        assert model.get_ode()(0.0, x0) == model.get_ode()(0.0, clamped)
+
+    def test_abstol_argument_is_deprecated(self, model):
+        with pytest.warns(DeprecationWarning, match="abstol"):
+            model.get_ode(abstol=1e-9)
 
 
 # ---------------------------------------------------------------------------
@@ -367,6 +377,40 @@ def test_my_kinetic_solve_errors_give_error_status(ode):
     status, rates, conc = _my_kinetic_solve(one_metabolite, None, {}, OrderedDict([("a", 1.0)]), [0, 10])
     assert status == solverStatus.ERROR
     assert rates == {} and conc == {}
+
+
+class TestNegativeTrajectoryIsJudgedOnScale:
+    """The cutoff for 'too negative' is built from each species' own magnitude."""
+
+    def trajectory(self, *columns):
+        return [list(row) for row in zip(*columns)]
+
+    @pytest.mark.parametrize("scale", [1e-3, 1.0, 1e3], ids=["small", "unit", "large"])
+    def test_noise_proportional_to_scale_is_accepted(self, scale):
+        noise = -SolverConfigurations.RELATIVE_TOL * scale  # exactly the solver's own budget
+        X = self.trajectory([scale, scale, noise])
+        assert not _trajectory_goes_negative(X, OrderedDict([("a", scale)]))
+
+    @pytest.mark.parametrize("scale", [1e-3, 1.0, 1e3], ids=["small", "unit", "large"])
+    def test_a_real_excursion_is_rejected_at_every_scale(self, scale):
+        X = self.trajectory([scale, scale, -0.5 * scale])
+        assert _trajectory_goes_negative(X, OrderedDict([("a", scale)]))
+
+    def test_each_species_gets_its_own_budget(self):
+        """A dip tolerable for a large species is not tolerable for a small one."""
+        big, small = 1e3, 1e-3
+        dip = -1e-3  # 1e-6 of big, but the whole of small
+        assert not _trajectory_goes_negative(self.trajectory([big, dip]), OrderedDict([("a", big)]))
+        assert _trajectory_goes_negative(self.trajectory([small, dip]), OrderedDict([("a", small)]))
+
+    def test_a_species_passing_near_zero_keeps_the_scale_it_earned(self):
+        """Its budget comes from the rest of its trajectory, not from the instant it is at 0."""
+        X = self.trajectory([1.0, 1e-12, -SolverConfigurations.RELATIVE_TOL * 0.5])
+        assert not _trajectory_goes_negative(X, OrderedDict([("a", 1.0)]))
+
+    @pytest.mark.parametrize("X", [[], [[]]], ids=["no time points", "no species"])
+    def test_an_empty_trajectory_is_not_negative(self, X):
+        assert not _trajectory_goes_negative(X, OrderedDict())
 
 
 # ---------------------------------------------------------------------------

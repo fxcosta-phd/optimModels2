@@ -8,7 +8,7 @@ import pytest
 from optimModels.optimization import evaluators, generators, observers, replacers, variators
 from optimModels.optimization.decoders import DecoderReacKnockouts
 from optimModels.optimization.evaluation_functions import TargetFlux
-from optimModels.utils.constantes import solverStatus
+from optimModels.utils.constantes import FAILED_FITNESS, solverStatus
 from unittests.test_utils import (
     IDS,
     TARGET,
@@ -212,9 +212,11 @@ class TestEvaluator:
         FakeProblem(error=RuntimeError("solver crashed")),
         FakeProblem(FakeResult({"r": float("nan")})),
     ], ids=["failed status", "exception", "nan fitness"])
-    def test_failures_give_minus_one(self, problem, capsys):
+    def test_failures_give_the_failure_sentinel(self, problem, capsys):
+        """A candidate that could not be evaluated must rank below every real fitness."""
         args = {"configuration": optim_config(problem, PassThroughDecoder())}
-        assert evaluators.evaluator([{0}], args) == [-1.0]
+        assert evaluators.evaluator([{0}], args) == [FAILED_FITNESS]
+        assert FAILED_FITNESS < -1e308  # beats any objective's range, unlike a magic -1.0
 
     @pytest.mark.parametrize("args", [{"mp_nprocs": 1}, {"mp_evaluator": evaluators.evaluator}])
     def test_parallel_evaluation_requires_arguments(self, args):
