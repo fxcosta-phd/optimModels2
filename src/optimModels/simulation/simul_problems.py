@@ -1,4 +1,3 @@
-import time
 from abc import ABCMeta, abstractmethod
 from collections import OrderedDict
 from optimModels.utils.utils import MyPool
@@ -10,10 +9,6 @@ from optimModels.utils.constantes import solverStatus
 import numpy as np
 import pandas as pd
 
-try:
-    import pickle
-except ImportError:
-    import pickle
 
 class SimulationProblem:
     """

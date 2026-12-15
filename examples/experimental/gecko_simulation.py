@@ -1,5 +1,4 @@
 from geckopy import GeckoModel
-from optimModels.experimental.gecko.simulation import GeckoSimulationProblem
 
 import pandas
 import random

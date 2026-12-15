@@ -1,7 +1,6 @@
 from optimModels._deprecation import warn_renamed
 from optimModels.experimental.community import evolutionary_algorithm_knockout
 from optimModels.experimental.community.evolutionary_algorithm_setup import *
-from copy import deepcopy
 from reframed import load_cbmodel, FBA, Community, Environment
 
 

@@ -2,7 +2,6 @@ import numpy as np
 from scipy.integrate import solve_ivp
 
 from optimModels.utils.configurations import SolverConfigurations
-from optimModels.utils.constantes import solverMethod
 
 
 _SCIPY_METHOD_MAP = {

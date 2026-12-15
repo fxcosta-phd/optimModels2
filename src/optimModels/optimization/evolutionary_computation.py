@@ -4,7 +4,6 @@ from inspyred import ec
 
 from optimModels._deprecation import renamed_attributes, warn_renamed
 from optimModels.optimization import evaluators, generators, replacers, variators, observers
-from optimModels.simulation.simul_problems import KineticSimulationProblem
 from optimModels.utils.constantes import optimType
 
 class _SettingsAreInstanceAttributes(type):

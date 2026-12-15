@@ -1,8 +1,6 @@
-import time
 from optimModels.experimental.community.CModel import *
 from optimModels.experimental.community.evolutionary_algorithm_setup import *
 from copy import deepcopy
-from reframed import load_cbmodel
 
 
 def generate_ids(ids_direc = None, namelist = None, sep = "_"):

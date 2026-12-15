@@ -3,7 +3,6 @@ import pandas
 from geckopy import GeckoModel
 from optimModels.experimental.gecko.simulation import GeckoSimulationProblem
 from optimModels.optimization.evaluation_functions import build_evaluation_function
-from optimModels.experimental.gecko.simulation import GeckoSimulationProblem
 from optimModels.experimental.gecko.optimization import gecko_strain_optim
 
 RESULTS_DIR = Path(__file__).resolve().parents[1] / "local" / "results"  # git-ignored output folder
