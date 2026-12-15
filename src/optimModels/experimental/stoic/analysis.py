@@ -1,6 +1,10 @@
 import reframed.cobra.simulation as fr
 from optimModels.utils.configurations import GeckoConfigurations
-from geckopy import GeckoModel
+try:
+    from geckopy import GeckoModel
+except ImportError as exc:  # pragma: no cover - depends on the optional extra
+    from optimModels.experimental import missing_extra
+    raise missing_extra('geckopy') from exc
 
 
 def FBA(model, objective = None, minimize = False, constraints = None, withCobraPy = False):

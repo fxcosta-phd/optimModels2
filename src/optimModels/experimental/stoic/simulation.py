@@ -1,7 +1,11 @@
 """EXPERIMENTAL, untested: simulation of stoichiometric models (FBA / pFBA)."""
 from collections import OrderedDict
 
-from cobra.util.solver import linear_reaction_coefficients
+try:
+    from cobra.util.solver import linear_reaction_coefficients
+except ImportError as exc:  # pragma: no cover - depends on the optional extra
+    from optimModels.experimental import missing_extra
+    raise missing_extra('cobra') from exc
 from reframed.cobra.simulation import FBA, pFBA
 from reframed.solvers import set_default_solver
 

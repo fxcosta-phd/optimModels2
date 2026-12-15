@@ -22,7 +22,7 @@ def cbm_strain_optim(simulProblem, evaluationFunc, levels, type=optimType.REACTI
         type: type of optimization ( by default Reaction knockouts)
         criticalReacs (list): list of reactions that should not be considered in the optimization
         isMultiProc (bool): use multiprocessing
-        candidateSize (int):  (by default use the size defined in EvolutionaryAlgorithmConfigurations.MAX_CANDIDATE_SIZE)
+        candidateSize (int):  (by default use the MAX_CANDIDATE_SIZE of the EvolutionaryAlgorithmConfigurations instance in use)
         resultFile (string): File to store the solutions of each generation
         initPopFile (string): File with the initial population
 

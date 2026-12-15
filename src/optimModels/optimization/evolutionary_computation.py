@@ -7,9 +7,45 @@ from optimModels.optimization import evaluators, generators, replacers, variator
 from optimModels.simulation.simul_problems import KineticSimulationProblem
 from optimModels.utils.constantes import optimType
 
-class EvolutionaryAlgorithmConfigurations():
+class _SettingsAreInstanceAttributes(type):
+    """
+    Metaclass that rejects class-level assignment on the settings class.
+
+    Every setting lives on the *instance* (assigned in ``__init__``), so writing
+    ``EvolutionaryAlgorithmConfigurations.MAX_GENERATIONS = 5`` used to change
+    nothing at all, silently: instances created afterwards still carried the
+    default from ``__init__``. Rather than let that pass unnoticed, we raise and
+    point at the supported way of changing a setting.
+    """
+
+    def __setattr__(cls, name, value):
+        if name.startswith("_"):
+            super().__setattr__(name, value)
+            return
+        raise AttributeError(
+            f"{cls.__name__}.{name} cannot be set on the class: the settings are "
+            "instance attributes, so this assignment would be silently ignored. "
+            f"Build a configuration instead:\n"
+            f"    config = {cls.__name__}()\n"
+            f"    config.{name} = {value!r}\n"
+            "    problem = OptimProblemConfiguration(..., evolutionary_algorithm_config=config)"
+        )
+
+
+class EvolutionaryAlgorithmConfigurations(metaclass=_SettingsAreInstanceAttributes):
     """
     Basic configurations of the evolutionary algorithm.
+
+    All settings are instance attributes. Change one by building an instance and
+    assigning to it, then pass that instance to
+    :class:`OptimProblemConfiguration` (or to the ``evolutionary_algorithm_config``
+    argument of the ``*_strain_optim`` entry points)::
+
+        config = EvolutionaryAlgorithmConfigurations()
+        config.MAX_GENERATIONS = 5
+
+    Assigning to the class itself raises :class:`AttributeError`, because it
+    would have no effect on the instances actually used by the optimization.
     """
     def __init__(self):
         # Configuration of the evolutionary algorithm
@@ -110,7 +146,7 @@ def run_optimization(optimProbConf, resultFile= None, isMultiProc=False, populat
     resultFile (str): The path file to store all the results obtained during the optimization (default results are not saved into a file)
     isMultiProc (bool): True, if the user wants parallelize the population evaluation. (default False)
     population (list): Candidates used to seed the initial population (default None: random initial population).
-        At most EvolutionaryAlgorithmConfigurations.POPULATION_SIZE candidates are used.
+        At most POPULATION_SIZE candidates are used, as set on the EvolutionaryAlgorithmConfigurations instance in use.
 
     Returns
         list: the individuals of the last population.

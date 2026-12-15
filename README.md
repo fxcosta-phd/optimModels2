@@ -29,13 +29,34 @@ python -m venv .venv
 source .venv/bin/activate  # On Windows: .venv\Scripts\activate
 
 pip install --upgrade pip
-pip install git+https://github.com/fxcosta-phd/optimModels2.git
+pip install git+https://github.com/fxcosta-phd/optimModels2.git@kinetic_only
 ```
+
+### Optional extras
+The command above installs everything needed for kinetic modelling. The
+constraint-based (CBM), GECKO and community code in `optimModels.experimental`
+additionally needs `cobra` and `geckopy`, which are **not** installed by
+default — they are large, and the kinetic API never imports them:
+
+| Extra | Adds | For |
+| --- | --- | --- |
+| *(none)* | — | Kinetic models: loading, simulation, strain optimization |
+| `experimental` | `cobra`, `geckopy` | `optimModels.experimental` (untested, see [MIGRATION.md](MIGRATION.md)) |
+| `all` | every optional runtime dependency | Convenience alias for the above |
+| `dev` | test and release tooling | Working on optimModels itself |
+
+```bash
+pip install "optimModels2[all] @ git+https://github.com/fxcosta-phd/optimModels2.git@kinetic_only"
+```
+
+Importing an experimental module without its extra raises an `ImportError`
+naming the command to run.
 
 ### Local Development Installation
 ```bash
 git clone https://github.com/fxcosta-phd/optimModels2.git
 cd optimModels2
+git checkout kinetic_only
 
 python -m venv .venv
 source .venv/bin/activate  # On Windows: .venv\Scripts\activate

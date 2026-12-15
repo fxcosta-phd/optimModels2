@@ -216,6 +216,12 @@ class TestConfigurations:
         assert config.get_default_config() == [100, 5, 0.9, 0.1, 0.1, 1]
         assert config.NUM_BEST_SOLUTIONS == 2
 
+    def test_class_level_assignment_fails_loudly(self):
+        """Settings live on the instance, so writing to the class must not pass unnoticed."""
+        with pytest.raises(AttributeError, match="cannot be set on the class"):
+            EvolutionaryAlgorithmConfigurations.MAX_GENERATIONS = 5
+        assert EvolutionaryAlgorithmConfigurations().MAX_GENERATIONS == 200
+
     def test_problem_configuration_getters(self, problem):
         decoder, function, settings = DecoderReacKnockouts(IDS), TargetFlux(["r"]), small_config()
         config = OptimProblemConfiguration(problem, type=optimType.REACTION_KO, decoder=decoder,

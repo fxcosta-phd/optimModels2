@@ -18,7 +18,7 @@ def kinetic_strain_optim(simulProblem, objFunc=None, levels=None, type = optimTy
         type: type of optimization ( by default Reaction knockouts)
         criticalReacs (list): list of reactions that should not be considered in the optimization
         isMultiProc (bool): use multiprocessing
-        candidateSize (int):  (by default use the size defined in EvolutionaryAlgorithmConfigurations.MAX_CANDIDATE_SIZE)
+        candidateSize (int):  (by default use the MAX_CANDIDATE_SIZE of the EvolutionaryAlgorithmConfigurations instance in use)
         resultFile (string): File to store the solutions of each generation
         initPopFile (string): File with the initial population
 
@@ -80,7 +80,7 @@ def kinetic_strain_optim(simulProblem, objFunc=None, levels=None, type = optimTy
 def findBestSolutions(population, evolutionary_algorithm_config):
     """
     Function to get the best individuals of a populations according to their fitness value. The number of individuals
-    to return is given by  EvolutionaryAlgorithmConfigurations.NUM_BEST_SOLUTIONS parameter.
+    to return is given by the NUM_BEST_SOLUTIONS setting of the EvolutionaryAlgorithmConfigurations instance in use.
 
     Args:
         population (list): list of individuals returned by the evolutionary algorithm

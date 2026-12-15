@@ -11,7 +11,11 @@ import time
 from optimModels.utils.constantes import solverStatus
 from optimModels.utils.utils import MyPool
 
-from geckopy import GeckoModel
+try:
+    from geckopy import GeckoModel
+except ImportError as exc:  # pragma: no cover - depends on the optional extra
+    from optimModels.experimental import missing_extra
+    raise missing_extra('geckopy') from exc
 from optimModels.experimental.gecko.simulation import GeckoSimulationProblem
 from optimModels.optimization.evolutionary_computation import OptimProblemConfiguration, EvolutionaryAlgorithmConfigurations
 from optimModels.utils.constantes import optimType

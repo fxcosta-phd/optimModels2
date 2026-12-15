@@ -1,7 +1,11 @@
 """EXPERIMENTAL, untested: simulation of enzyme-constrained GECKO models."""
 from collections import OrderedDict
 
-from cobra.util.solver import linear_reaction_coefficients
+try:
+    from cobra.util.solver import linear_reaction_coefficients
+except ImportError as exc:  # pragma: no cover - depends on the optional extra
+    from optimModels.experimental import missing_extra
+    raise missing_extra('cobra') from exc
 
 from optimModels.simulation.simul_problems import SimulationProblem
 from optimModels.simulation.simul_results import SimulationResult

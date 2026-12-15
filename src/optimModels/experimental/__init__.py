@@ -26,6 +26,23 @@ class ExperimentalWarning(UserWarning):
     """Raised when importing untested, experimental optimModels functionality."""
 
 
+def missing_extra(package):
+    """
+    Build the ImportError raised when an optional dependency is absent.
+
+    cobra and geckopy are only needed by this subpackage, so they are not core
+    requirements: a kinetic-only install deliberately leaves them out. Without
+    this, the user would see a bare "No module named 'cobra'" with no hint that
+    an extra exists.
+    """
+    return ImportError(
+        f"optimModels.experimental needs {package}, which is not installed. "
+        f"It is an optional dependency, installed with the 'experimental' extra:\n"
+        f"    pip install 'optimModels2[experimental]'\n"
+        f"The kinetic modelling API works without it."
+    )
+
+
 warnings.warn(
     "optimModels.experimental (stoichiometric, GECKO and community models) is untested "
     "and may give wrong results. Validate any result independently.",
