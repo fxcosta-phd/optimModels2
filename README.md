@@ -68,9 +68,13 @@ pytest
 
 ## Usage
 
-The basic usage below follows [unittests/basic_usage.ipynb](unittests/basic_usage.ipynb)
-section by section, with the same code and variable names. The notebook adds outputs, a
-time-course plot and a `QUICK` switch that shortens the optimizations.
+The basic usage below follows the runnable notebooks in [examples/code/](examples/code/)
+section by section, with the same code and variable names:
+[sample_kinetic_simulation.ipynb](examples/code/sample_kinetic_simulation.ipynb) for loading,
+simulation and time courses, and
+[sample_kinetic_optimization.ipynb](examples/code/sample_kinetic_optimization.ipynb) for the
+strain optimization. They add outputs, a time-course plot and a `QUICK` switch that shortens
+the optimizations.
 
 The examples use the Chassagnole et al. (2002) *E. coli* central carbon metabolism model
 shipped in [examples/models/chassagnole2002.xml](examples/models/chassagnole2002.xml),
@@ -87,13 +91,15 @@ MODEL_FILE = "examples/models/chassagnole2002.xml"
 
 ### Loading a kinetic model
 
-`param_map` selects the parameters that can be manipulated: a regex matched against the parameter
-ids of each rate law (here every `rmax*` vMax parameter), a list of parameter ids, or a dict
-`{reaction_id: [param_id, ...]}`.
+Loading identifies every constant parameter of every rate law and selects none of them:
 
 ```python
-model = load_kinetic_model(MODEL_FILE, param_map=r"(rmax\w*)")
+model = load_kinetic_model(MODEL_FILE)
 ```
+
+Which parameters an optimization may change is a separate choice, made afterwards with
+`select_parameters` (see below). Simulation needs no selection at all: `factors` apply to any
+identified parameter. `param_map=` on `load_kinetic_model` does the same thing in one step.
 
 SBML function definitions are expanded into the rate laws that call them.
 
@@ -111,6 +117,9 @@ model.select_parameters({"vPGI": ["rmaxPGI"], "vPFK": ["rmaxPFK"]})  # exactly t
 model.select_parameters(["rmaxPGI", "rmaxPFK"])                     # wherever they are used
 model.select_parameters(r"^(rmax|Vm|Kcat)")                         # by regex
 ```
+
+The selection must be made before `kinetic_strain_optim` is called: it reads
+`model.reac_params_factors` when it starts, and raises if nothing is selected.
 
 A name that a rate law does not use raises `ValueError`, so a typo cannot be silently ignored.
 A local parameter whose name several reactions share (e.g. `Vmax`) is identified as
@@ -180,6 +189,9 @@ With the default settings (200 generations, population of 100) an optimization t
 time; see `EvolutionaryAlgorithmConfigurations` in `optimModels.optimization.evolutionary_computation`.
 
 ```python
+# The search space, chosen before the optimization starts: every rmax* (vMax) parameter
+model.select_parameters(r"(rmax\w*)")
+
 problem = KineticSimulationProblem(model, tSteps=[0, 1e9], timeout=None)
 
 # Maximize the flux through serine synthesis

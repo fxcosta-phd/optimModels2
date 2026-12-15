@@ -34,7 +34,6 @@ Tests that need an example model (`examples/models/chassagnole2002.xml` or
 | [deprecations.py](deprecations.py) | Old import paths and the old "EA" names, which still work but warn |
 | [conftest.py](conftest.py) | Fixtures shared by all files (no tests) |
 | [test_utils.py](test_utils.py) | Constants, helpers and stand-in objects shared by all files (no tests) |
-| [basic_usage.ipynb](basic_usage.ipynb) | The README's usage example as a notebook; pytest does not run it |
 
 ### Shared fixtures ([conftest.py](conftest.py))
 
