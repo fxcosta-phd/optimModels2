@@ -14,6 +14,9 @@ Support for stoichiometric (CBM), GECKO and community models is kept in
 paths for it still work but are deprecated; see [MIGRATION.md](MIGRATION.md) for
 how to update them.
 
+If you are changing the code rather than using it, [ARCHITECTURE.md](ARCHITECTURE.md)
+describes how the package fits together.
+
 ## Installation
 
 ### Prerequisites
@@ -117,13 +120,19 @@ low_dil = kinetic_simulation(model, parameters={"Dil": 0.2 / 3600})
 
 #### Knockouts and under/over expression
 
-`factors` multiplies vMax parameters: `0` is a knockout, values in `(0, 1)` under-express,
+`factors` multiplies a parameter: `0` is a knockout, values in `(0, 1)` under-express,
 values above `1` over-express.
 
 ```python
 knockout = kinetic_simulation(model, factors={"rmaxG6PDH": 0.0})
 over = kinetic_simulation(model, factors={"rmaxG6PDH": 2.0})
 ```
+
+Any parameter the model identified can carry a factor, whether or not it is selected for
+optimization: the selection only limits what a strain optimization searches. A factor applies to
+every rate law that uses the parameter, so a factor on a global shared by several reactions scales
+it in all of them. An id that no rate law uses raises `ValueError`, so a typo cannot pass
+unnoticed — use the `parameter` column of `model.parameters_table()` for the ids.
 
 #### Time courses
 

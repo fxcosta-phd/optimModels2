@@ -79,3 +79,4 @@ pip-delete-this-directory.txt
 *.swo
 .DS_Store
 Thumbs.db
+GENERALIZATION_TODO.md

@@ -29,9 +29,17 @@ def kinetic_strain_optim(simulProblem, objFunc=None, levels=None, type = optimTy
 
     """
 
-    # assumption: the reactionParamsAssociation obj : id_reac--> vMax_parameter. The critical Genes are identified by the vMax parameter name
+    # The search space is what the model has selected (model.select_parameters / param_map),
+    # minus the critical parameters. Parameters are identified by their id in parameters_table().
     allParams = list(set(itertools.chain.from_iterable(simulProblem.model.reac_params_factors.values())))
     idsToManipulate = [x for x in allParams if x not in criticalParameters]
+    if not idsToManipulate:
+        raise Exception(
+            "The optimization has no parameters to search: "
+            + ("no parameter is selected. Choose the search space with model.select_parameters(...) "
+               "or load the model with param_map=... (see model.parameters_table())."
+               if not allParams else f"criticalParameters excludes all {len(allParams)} selected parameters.")
+        )
 
     if type == optimType.REACTION_KO:
         decoder = DecoderReacKnockouts(idsToManipulate)

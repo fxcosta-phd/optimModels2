@@ -290,16 +290,24 @@ class KineticModel(Model):
         """
         Generate the Python source code for the ODE system with optional scaling factors.
 
+        A factor applies to every rate law that uses the parameter, whatever is selected in
+        reac_params_factors (which only limits what an optimization searches). An id that no rate
+        law uses raises ValueError, so a typo cannot be silently ignored.
+
         Args:
             factors (dict | None): {param_or_metabolite_id: scale_factor}, where 0 = knockout,
                 (0, 1) = under-expression, and > 1 = over-expression.
 
         Returns:
             str: Python function source code for `ode_func(t, x, r, p, v)`.
+
+        Raises:
+            ValueError: if an id is neither a metabolite nor a parameter of any rate law.
         """
         factors = factors or {}
         factors_enz = {k: val for k, val in factors.items() if k in self.metabolites}
         factors_param = {k: val for k, val in factors.items() if k not in factors_enz}
+        self._check_factors(factors_param)
 
         rule_exprs = [
             f"    v['{p_id}'] = {expr}"
@@ -309,13 +317,11 @@ class KineticModel(Model):
         rate_exprs = []
         for r_id in self.reactions.keys():
             new_exp = self.parsed_rates[r_id]
-            if r_id in self.reac_params_factors:
-                to_modify = set(factors_param.keys()).intersection(self.reac_params_factors[r_id])
-                for elem in to_modify:
-                    scale = factors_param[elem]
-                    # Match both global param IDs and local '{r_id}_{elem}' param IDs
-                    pattern = rf"([pv]\['(?:{re.escape(r_id)}_)?{re.escape(elem)}'\])"
-                    new_exp = re.sub(pattern, rf"{scale} * \1", new_exp)
+            for name, scale in factors_param.items():
+                key = self._parameter_key(r_id, name)  # None when this rate law does not use it
+                if key is not None:
+                    # Bracketed: the parameter may sit in a denominator or under an exponent
+                    new_exp = re.sub(rf"([pv]\['{re.escape(key)}'\])", rf"({scale} * \1)", new_exp)
             rate_exprs.append(f"    r['{r_id}'] = {new_exp}")
 
         balances = []
@@ -430,6 +436,13 @@ class KineticModel(Model):
                 return param_id
         return None
 
+    def _parameter_key(self, r_id, name):
+        """The key `name` has in the constants dict of the rate law of `r_id` (p[...]), or None."""
+        for param_id, bare, scope in self._parameter_names.get(r_id, ()):
+            if name == param_id or name == bare or (scope == "local" and name == f"{r_id}_{bare}"):
+                return f"{r_id}_{bare}" if scope == "local" else bare
+        return None
+
     def parameter_value(self, r_id, param_id):
         """Value of a parameter as seen by a reaction's rate law."""
         for p_id, bare, scope in self._parameter_names[r_id]:
@@ -445,9 +458,9 @@ class KineticModel(Model):
             pandas.DataFrame: one row per (reaction, parameter) with columns
             reaction, parameter (the id to use in select_parameters and factors),
             name (as written in the rate law), scope ("local" to the reaction or "global"), value,
-            n_reactions (number of rate laws that use this parameter id: a factor on a shared global
-            parameter is applied only to the reactions it is selected for) and
-            selected (whether it is in reac_params_factors).
+            n_reactions (number of rate laws that use this parameter id: a factor on it applies to
+            all of them) and
+            selected (whether it is in reac_params_factors, the optimization's search space).
         """
         import pandas as pd
 
@@ -523,6 +536,16 @@ class KineticModel(Model):
                 raise ValueError(f"These parameters are not used by any rate law: {unknown}")
         self.reac_params_factors = OrderedDict((r_id, params) for r_id, params in chosen.items() if params)
         return self.reac_params_factors
+
+    def _check_factors(self, factors_param):
+        """Fail, naming the culprits, if a factor targets something no rate law uses."""
+        unknown = [name for name in factors_param
+                   if not any(self._parameter_key(r_id, name) for r_id in self._parameter_names)]
+        if unknown:
+            raise ValueError(
+                f"These factors are neither a metabolite nor a parameter of any rate law: {unknown}. "
+                "See parameters_table() for the ids this model uses."
+            )
 
     def _check_expressions(self):
         """Fail at load time, with the culprit named, if an expression uses something the ODE cannot evaluate."""

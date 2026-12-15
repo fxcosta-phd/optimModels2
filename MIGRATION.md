@@ -134,6 +134,29 @@ chooses which ones an optimization may change. Behaviour that changed:
   them as one parameter.
 - `set_reactions_parameters_factors()` still stores a mapping as given, without checks.
 
+### Factors no longer depend on the selection
+
+`reac_params_factors` now means only "the optimization's search space". Applying a factor
+(`kinetic_simulation(model, factors=...)`, `OverrideKineticSimulProblem`, `build_ode`) no longer
+consults it:
+
+- **A factor works on any parameter of any rate law**, selected or not. Before, a factor on an
+  unselected parameter was silently dropped, so a model loaded without a `param_map` ignored every
+  factor.
+- **A factor id that no rate law uses raises `ValueError`.** Before it was silently ignored, which
+  turned a typo (`maxG6PDH` for `rmaxG6PDH`) into a wild-type result.
+- **A factor on a global parameter shared by several rate laws scales it in all of them.** Before,
+  `param_map={"R_AKGDH": ["Defaultmc"]}` restricted the factor to that one reaction. Per-reaction
+  targeting of a shared global is no longer available; local parameters are unaffected, since each
+  reaction has its own (`PGI_Vmax`).
+- **`kinetic_strain_optim` raises** when the search space is empty, instead of failing obscurely:
+  select parameters with `model.select_parameters(...)` or `param_map=`.
+
+A related bug is fixed: the factor is now bracketed in the generated ODE, so a parameter in a
+denominator is scaled correctly. `k * S / p` with a factor of 2 on `p` used to become
+`k * S / 2 * p` (dividing by 2 and multiplying by `p`) and now becomes `k * S / (2 * p)`. Only
+parameters in numerators, such as every vMax, were correct before.
+
 SBML function definitions are now expanded when the model is loaded. Before, a rate law that
 called one failed during simulation with `NameError`.
 

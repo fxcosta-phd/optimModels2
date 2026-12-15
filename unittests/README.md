@@ -108,8 +108,14 @@ Several tests are parametrized: one test function runs once per case in its
   - In every case the previous selection is replaced.
 - `test_typos_and_unknown_reactions_raise` (cases: typo in a parameter, unknown reaction, unused name, typo in Chassagnole): mistakes raise a `ValueError` that says what is wrong, instead of being silently ignored.
 - `test_local_parameters_accept_both_spellings`: `{"PGI": ["Vmax"]}` and `{"PGI": ["PGI_Vmax"]}` select the same parameter. Selecting `["Vmax"]` selects each reaction's own copy.
-- `test_selected_factor_changes_only_its_own_reaction`: a factor on `Defaultmc` selected for `R_AKGDH` does not change `R_PPS`, which uses the same global.
 - `test_knockout_of_a_plainly_named_parameter`: knocking out `CS` (a name with no `rmax`/`Vmax` pattern) sets the flux of `R_CS` to 0.
+
+**`TestFactorsAreIndependentOfTheSelection`**: a factor works on any parameter the model identified. The selection (`reac_params_factors`) only limits what an *optimization* searches.
+- `test_factor_applies_without_any_selection`: a model loaded with no `param_map` still applies a factor. Before, it ignored every factor.
+- `test_factor_on_a_shared_global_applies_to_every_rate_law`: `Defaultmc` is used by two reactions, and a factor on it scales both. It is one quantity, not one per reaction.
+- `test_factor_in_a_denominator_is_bracketed`: the factor is inserted as `(2 * p[...])`. Without the brackets, `k * S / p` would become `k * S / 2 * p`, which divides by 2 and multiplies by `p`.
+- `test_factor_on_a_denominator_parameter_changes_the_steady_state`: halving `Defaultmc` halves the steady-state concentration of B and leaves D alone, as the algebra predicts.
+- `test_unknown_factor_raises` (cases: typo, one of several): a factor id that no rate law uses raises `ValueError`. Before, it was silently ignored, so `maxG6PDH` for `rmaxG6PDH` quietly gave a wild-type result.
 
 **`test_piecewise`** (4 cases): the SBML `piecewise` function returns the first value whose condition holds, otherwise the last value, otherwise 0.
 
@@ -230,6 +236,7 @@ Several tests are parametrized: one test function runs once per case in its
 
 **`TestKineticStrainOptim`**: the high-level `kinetic_strain_optim`, with its settings made small for the tests.
 - `test_invalid_arguments_raise` (cases: under/over expression without levels, unsupported type): these combinations raise.
+- `test_empty_search_space_raises` (cases: nothing selected, everything critical): an optimization with no parameters to search raises an error that says how to choose them, instead of failing obscurely later.
 - `test_knockout` (cases: result file, no result file, initial population file): a knockout optimization returns simulated, optimal solutions in each case.
 - `test_critical_parameters_are_never_modified`: parameters listed as critical never appear in a solution.
 

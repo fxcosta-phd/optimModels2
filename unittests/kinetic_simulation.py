@@ -162,17 +162,45 @@ class TestSelectParameters:
         by_name = millard.select_parameters(["Vmax"])
         assert len(by_name) > 1 and all(params == [f"{r_id}_Vmax"] for r_id, params in by_name.items())
 
-    def test_selected_factor_changes_only_its_own_reaction(self, mixed_model_file):
-        mixed = load_kinetic_model(mixed_model_file, param_map={"R_AKGDH": ["Defaultmc"]})
-        source = mixed.build_ode({"Defaultmc": 2})
-        akgdh = next(line for line in source.splitlines() if "r['R_AKGDH']" in line)
-        pps = next(line for line in source.splitlines() if "r['R_PPS']" in line)
-        assert "2 * p['Defaultmc']" in akgdh and "2 *" not in pps
-
     def test_knockout_of_a_plainly_named_parameter(self, mixed_model_file):
         mixed = load_kinetic_model(mixed_model_file, param_map={"R_CS": ["CS"]})
         result = kinetic_simulation(mixed, factors={"CS": 0.0}, time=10.0)
         assert result.get_steady_state_fluxes()["R_CS"] == 0
+
+
+class TestFactorsAreIndependentOfTheSelection:
+    """A factor applies to any parameter the model identified; the selection only limits the search space."""
+
+    def rate_line(self, model, r_id, factors):
+        return next(line for line in model.build_ode(factors).splitlines() if f"r['{r_id}'] =" in line)
+
+    def test_factor_applies_without_any_selection(self, mixed):
+        assert len(mixed.reac_params_factors) == 0
+        assert "(0 * p['CS'])" in self.rate_line(mixed, "R_CS", {"CS": 0})
+
+    def test_factor_on_a_shared_global_applies_to_every_rate_law(self, mixed):
+        # Defaultmc is used by R_AKGDH and R_PPS: one quantity, scaled in both
+        source = mixed.build_ode({"Defaultmc": 2})
+        assert all("(2 * p['Defaultmc'])" in line for line in source.splitlines()
+                   if "r['R_AKGDH'] =" in line or "r['R_PPS'] =" in line)
+
+    def test_factor_in_a_denominator_is_bracketed(self, mixed):
+        # Defaultmc divides the rate: without brackets the factor would multiply it instead
+        assert "/ (2 * p['Defaultmc'])" in self.rate_line(mixed, "R_AKGDH", {"Defaultmc": 2})
+
+    def test_factor_on_a_denominator_parameter_changes_the_steady_state(self, mixed_model_file):
+        # B = v_ANS * Defaultmc / (Kcat17AKGDH + VmfPPS), so halving Defaultmc halves B.
+        # The fluxes out of B are fixed by the inflow, so they stay put.
+        scaled = kinetic_simulation(load_kinetic_model(mixed_model_file), factors={"Defaultmc": 0.5}, time=50.0)
+        expected = mixed_steady_state()
+        assert scaled.get_steady_state_concentrations()["B"] == pytest.approx(0.5 * expected["B"], rel=1e-5)
+        assert scaled.get_steady_state_concentrations()["D"] == pytest.approx(expected["D"], rel=1e-5)
+
+    @pytest.mark.parametrize("factors", [{"maxG6PDH": 0}, {"rmaxANS": 2, "not_a_parameter": 1}],
+                             ids=["typo", "one of several"])
+    def test_unknown_factor_raises(self, mixed, factors):
+        with pytest.raises(ValueError, match="neither a metabolite nor a parameter"):
+            mixed.build_ode(factors)
 
 
 @pytest.mark.parametrize("args, value", [
@@ -216,7 +244,7 @@ class TestKineticModel:
 
     def test_build_ode_scales_parameter_factor(self, model):
         line = next(l for l in model.build_ode({"rmaxPGI": 0}).splitlines() if "r['vPGI'] =" in l)
-        assert "0 * p['vPGI_rmaxPGI']" in line
+        assert "(0 * p['vPGI_rmaxPGI'])" in line
 
     def test_build_ode_scales_enzyme_balance(self, model):
         metabolite = next(m for m in model.metabolites if model.parsed_xdot[m] != "0.0")

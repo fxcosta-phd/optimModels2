@@ -5,6 +5,7 @@ run_optimization and kinetic_strain_optim. The evolutionary algorithm's operator
 evolutionary_operators.py.
 """
 import pickle
+from collections import OrderedDict
 
 import pandas as pd
 import pytest
@@ -280,6 +281,17 @@ class TestKineticStrainOptim:
     def test_invalid_arguments_raise(self, problem, opt_type, message):
         with pytest.raises(Exception, match=message):
             kinetic_strain_optim(problem, objFunc=TargetFlux([TARGET]), type=opt_type)
+
+    @pytest.mark.parametrize("critical, message", [
+        (None, "no parameter is selected"),
+        ("all", "excludes all"),
+    ], ids=["nothing selected", "everything critical"])
+    def test_empty_search_space_raises(self, problem, vmax_ids, critical, message, monkeypatch):
+        if critical is None:  # a model loaded without a param_map selects nothing
+            monkeypatch.setattr(problem.model, "reac_params_factors", OrderedDict())
+        with pytest.raises(Exception, match=message):
+            kinetic_strain_optim(problem, objFunc=TargetFlux([TARGET]),
+                                 criticalParameters=vmax_ids if critical else [])
 
     @pytest.mark.parametrize("files", [["result"], [], ["result", "init"]],
                              ids=["result file", "no result file", "initial population file"])
